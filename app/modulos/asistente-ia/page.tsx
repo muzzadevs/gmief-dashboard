@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, Bot, LoaderCircle, Send, Sparkles } from "lucide-react";
@@ -24,6 +24,16 @@ export default function AsistenteIaPage() {
   const [error, setError] = useState<string | null>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
   const questionInputRef = useRef<HTMLTextAreaElement>(null);
+  const restoreInputFocusRef = useRef(false);
+
+  useEffect(() => {
+    if (sending || !restoreInputFocusRef.current) return;
+    restoreInputFocusRef.current = false;
+    if (!window.matchMedia("(min-width: 768px) and (pointer: fine)").matches) return;
+
+    const frame = requestAnimationFrame(() => questionInputRef.current?.focus());
+    return () => cancelAnimationFrame(frame);
+  }, [sending]);
 
   async function submitQuestion(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -32,6 +42,7 @@ export default function AsistenteIaPage() {
 
     setQuestion("");
     setError(null);
+    restoreInputFocusRef.current = true;
     setMessages((current) => [...current, { role: "user", content: currentQuestion }]);
     setSending(true);
 
@@ -75,12 +86,7 @@ export default function AsistenteIaPage() {
       );
     } finally {
       setSending(false);
-      requestAnimationFrame(() => {
-        bottomRef.current?.scrollIntoView({ behavior: "smooth" });
-        if (window.matchMedia("(min-width: 768px) and (pointer: fine)").matches) {
-          questionInputRef.current?.focus();
-        }
-      });
+      requestAnimationFrame(() => bottomRef.current?.scrollIntoView({ behavior: "smooth" }));
     }
   }
 
