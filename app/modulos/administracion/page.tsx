@@ -58,6 +58,19 @@ export default function Administracion() {
       iconText: "text-purple-700",
     },
     {
+      titulo: "Permisos especiales",
+      descripcion: "Añadir permisos a usuarios concretos",
+      href: "/modulos/administracion/permisos-especiales",
+      icono: (
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-7 h-7">
+          <path strokeLinecap="round" strokeLinejoin="round" d="M12 15v2.25m-6.364 2.636l1.591-1.591m9.546 0l1.591 1.591M12 3.75a6 6 0 00-6 6v3.75h12V9.75a6 6 0 00-6-6zM4.5 13.5h15v3.75a2.25 2.25 0 01-2.25 2.25h-10.5A2.25 2.25 0 014.5 17.25V13.5z" />
+        </svg>
+      ),
+      color: "from-fuchsia-500 to-pink-600",
+      iconBg: "bg-fuchsia-100",
+      iconText: "text-fuchsia-700",
+    },
+    {
       titulo: "Auditoría",
       descripcion: "Consultar quién realizó cada cambio y cuándo",
       href: "/modulos/administracion/auditoria",

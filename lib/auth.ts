@@ -62,40 +62,55 @@ export function isSuperAdminCredentials(username: string, password: string): boo
 // ── Resolver permisos de un ministerio ──
 
 export async function resolverPermisos(ministerioId: number): Promise<PermisosResueltos> {
-  // 1. Obtener cargo_ids del ministerio
-  const cargos = await prisma.ministerioCargo.findMany({
-    where: { ministerio_id: ministerioId },
-    select: { cargo_id: true },
-  });
-  const cargoIds = cargos.map((c) => c.cargo_id);
-
-  if (cargoIds.length === 0) return {};
-
-  // 2. Obtener rol_ids de esos cargos
-  const rolCargos = await prisma.rolCargo.findMany({
-    where: { cargo_id: { in: cargoIds } },
-    select: { rol_id: true },
-  });
-  const rolIds = [...new Set(rolCargos.map((rc) => rc.rol_id))];
-
-  if (rolIds.length === 0) return {};
-
-  // 3. Obtener permisos de esos roles
-  const asignaciones = await prisma.rolModuloPermiso.findMany({
-    where: { rol_id: { in: rolIds } },
-    include: {
-      permiso: { select: { clave: true } },
-    },
-  });
-
-  // 4. Merge por módulo (unión de permisos)
   const merged: PermisosResueltos = {};
-  for (const a of asignaciones) {
-    if (!merged[a.modulo_id]) {
-      merged[a.modulo_id] = [];
+
+  const [cargos, permisosEspeciales] = await Promise.all([
+    prisma.ministerioCargo.findMany({
+      where: { ministerio_id: ministerioId },
+      select: { cargo_id: true },
+    }),
+    prisma.permisoEspecial.findMany({
+      where: { ministerio_id: ministerioId },
+      select: {
+        modulo_id: true,
+        permiso: { select: { clave: true } },
+      },
+    }),
+  ]);
+  const cargoIds = cargos.map((cargo) => cargo.cargo_id);
+
+  if (cargoIds.length > 0) {
+    const rolCargos = await prisma.rolCargo.findMany({
+      where: { cargo_id: { in: cargoIds } },
+      select: { rol_id: true },
+    });
+    const rolIds = [...new Set(rolCargos.map((rolCargo) => rolCargo.rol_id))];
+
+    if (rolIds.length > 0) {
+      const asignaciones = await prisma.rolModuloPermiso.findMany({
+        where: { rol_id: { in: rolIds } },
+        include: {
+          permiso: { select: { clave: true } },
+        },
+      });
+
+      for (const asignacion of asignaciones) {
+        if (!merged[asignacion.modulo_id]) {
+          merged[asignacion.modulo_id] = [];
+        }
+        if (!merged[asignacion.modulo_id].includes(asignacion.permiso.clave)) {
+          merged[asignacion.modulo_id].push(asignacion.permiso.clave);
+        }
+      }
     }
-    if (!merged[a.modulo_id].includes(a.permiso.clave)) {
-      merged[a.modulo_id].push(a.permiso.clave);
+  }
+
+  for (const permiso of permisosEspeciales) {
+    if (!merged[permiso.modulo_id]) {
+      merged[permiso.modulo_id] = [];
+    }
+    if (!merged[permiso.modulo_id].includes(permiso.permiso.clave)) {
+      merged[permiso.modulo_id].push(permiso.permiso.clave);
     }
   }
 

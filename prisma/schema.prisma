@@ -87,6 +87,7 @@ model Ministerio {
   pastor_iglesia       PastorIglesia?
   solicitud_items      SolicitudCredencialItem[]
   historico            MinisterioHistorico[]
+  permisosEspeciales   PermisoEspecial[]
 
   @@index([iglesia_id])
   @@index([estado_id])
@@ -184,6 +185,7 @@ model Modulo {
   activo      Boolean          @default(true)
   orden       Int              @default(0)
   permisos    RolModuloPermiso[]
+  permisosEspeciales PermisoEspecial[]
 
   @@map("modulos")
 }
@@ -207,6 +209,7 @@ model Permiso {
   es_sistema  Boolean            @default(false)
   orden       Int                @default(0)
   asignaciones RolModuloPermiso[]
+  permisosEspeciales PermisoEspecial[]
 
   @@map("permisos")
 }
@@ -225,6 +228,22 @@ model RolModuloPermiso {
   @@index([modulo_id])
   @@index([permiso_id])
   @@map("rol_modulo_permisos")
+}
+
+model PermisoEspecial {
+  id            Int        @id @default(autoincrement())
+  ministerio_id Int
+  modulo_id     Int
+  permiso_id    Int
+  ministerio    Ministerio @relation(fields: [ministerio_id], references: [id], onDelete: Cascade)
+  modulo        Modulo     @relation(fields: [modulo_id], references: [id], onDelete: Cascade)
+  permiso       Permiso    @relation(fields: [permiso_id], references: [id], onDelete: Cascade)
+
+  @@unique([ministerio_id, modulo_id, permiso_id])
+  @@index([ministerio_id])
+  @@index([modulo_id])
+  @@index([permiso_id])
+  @@map("permisos_especiales")
 }
 
 model RolCargo {
