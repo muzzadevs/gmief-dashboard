@@ -23,6 +23,7 @@ export default function AsistenteIaPage() {
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
+  const questionInputRef = useRef<HTMLTextAreaElement>(null);
 
   async function submitQuestion(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -74,7 +75,12 @@ export default function AsistenteIaPage() {
       );
     } finally {
       setSending(false);
-      requestAnimationFrame(() => bottomRef.current?.scrollIntoView({ behavior: "smooth" }));
+      requestAnimationFrame(() => {
+        bottomRef.current?.scrollIntoView({ behavior: "smooth" });
+        if (window.matchMedia("(min-width: 768px) and (pointer: fine)").matches) {
+          questionInputRef.current?.focus();
+        }
+      });
     }
   }
 
@@ -141,6 +147,7 @@ export default function AsistenteIaPage() {
           <div className="flex items-end gap-2">
             <textarea
               id="assistant-question"
+              ref={questionInputRef}
               value={question}
               onChange={(event) => setQuestion(event.target.value)}
               onKeyDown={(event) => {
