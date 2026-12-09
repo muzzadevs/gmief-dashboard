@@ -59,6 +59,36 @@ que todos los registros cifrados con ella se hayan vuelto a cifrar.
 `JWT_SECRET` debe ser una clave aleatoria y mantenerse estable entre reinicios; si
 se cambia, los tokens de sesión emitidos previamente dejan de ser válidos.
 
+### Asistente IA
+
+El módulo **Asistente IA** interpreta preguntas y genera SQL dinámico a partir de
+los modelos Prisma y sus relaciones reales; no requiere una función por cada
+pregunta o indicador:
+
+- Recupera localmente las tablas relacionadas con la pregunta y sus relaciones.
+- Usa Function Calling para decidir y ejecutar consultas `SELECT` sucesivas cuando
+  necesita profundizar; puede usar joins, agregaciones, funciones seguras y
+  subconsultas. El servidor valida cada consulta mediante AST.
+- Ejecuta la consulta con límite de filas y tiempo en MariaDB, y redacta la respuesta
+  basándose únicamente en los resultados devueltos.
+- Actualiza la caché del esquema automáticamente cada cinco minutos.
+
+Configura `GEMINI_API_KEY` en `.env`; `GEMINI_MODEL` permite cambiar el modelo
+(por defecto, `gemini-3.5-flash-lite`). Los límites internos `AI_*` están documentados
+en `.env.example` y se pasan al contenedor mediante Docker Compose. Son presupuestos
+de aplicación, no límites oficiales de Google. El modelo y los presupuestos se pueden
+ajustar sin cambiar el flujo principal.
+
+Todas las tablas de negocio reflejadas por Prisma están disponibles de forma
+dinámica para usuarios autorizados al módulo. Se excluyen tablas internas de
+autenticación/permisos, auditoría y observaciones privadas, además de columnas con
+credenciales, DNI/NIE cifrados, contraseñas, contactos, direcciones, notas y otros
+campos sensibles. El historial pastoral se expone mediante una vista de lectura que
+solo incluye eventos de inicio y fin. Los resultados consultados se envían a Gemini
+para redactar la respuesta; habilita esto únicamente en un proyecto/plan cuyas
+condiciones permitan tratar los datos empresariales concretos. Los logs estructurados
+permiten correlacionar peticiones por `requestId` sin registrar preguntas ni resultados.
+
 ### Actualizar códigos de candidatos
 
 El script calcula los nuevos códigos con el formato `CODZONA + C + ID` y se ejecuta

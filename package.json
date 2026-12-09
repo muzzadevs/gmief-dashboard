@@ -7,6 +7,7 @@
     "build": "prisma generate && next build --turbopack",
     "start": "next start",
     "lint": "eslint",
+    "test:asistente-ia": "tsx --test tests/asistenteIa.test.ts",
     "seed:auth": "tsx scripts/seed-auth.ts",
     "migrate:candidate-codes": "tsx scripts/migrate-candidate-codes.ts"
   },
@@ -26,6 +27,7 @@
     "leaflet": "^1.9.4",
     "lucide-react": "^0.511.0",
     "next": "15.5.9",
+    "node-sql-parser": "^5.4.0",
     "prisma": "^7.8.0",
     "react": "19.1.0",
     "react-dom": "19.1.0",

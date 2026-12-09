@@ -59,6 +59,35 @@ async function main() {
   });
   console.log(`  ✅ Rol "Lector" (id=${rolLector.id}) → OK`);
 
+  const assistantModule = await prisma.modulo.findFirst({
+    where: { href: "/modulos/asistente-ia" },
+  });
+  if (!assistantModule) {
+    const maxOrden = await prisma.modulo.aggregate({ _max: { orden: true } });
+    await prisma.modulo.create({
+      data: {
+        nombre: "Asistente IA",
+        descripcion: "Consulta datos de GMIEF en lenguaje natural",
+        icono: "asistente",
+        href: "/modulos/asistente-ia",
+        activo: true,
+        orden: (maxOrden._max.orden ?? 0) + 1,
+      },
+    });
+    console.log("  ✅ Módulo Asistente IA creado");
+  } else {
+    await prisma.modulo.update({
+      where: { id: assistantModule.id },
+      data: {
+        nombre: "Asistente IA",
+        descripcion: "Consulta datos de GMIEF en lenguaje natural",
+        icono: "asistente",
+        activo: true,
+      },
+    });
+    console.log("  ✅ Módulo Asistente IA ya existe");
+  }
+
   // ── 3. Asignar permisos a roles base ──
   console.log("\n🔐 Asignando permisos a roles base...");
   const todosPermisos = await prisma.permiso.findMany();

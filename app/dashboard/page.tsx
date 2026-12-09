@@ -47,6 +47,12 @@ function ModuloIcon({ icono, className }: { icono: string | null; className?: st
           <path strokeLinecap="round" strokeLinejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
         </svg>
       );
+    case "asistente":
+      return (
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className={cls}>
+          <path strokeLinecap="round" strokeLinejoin="round" d="M12 3v2.25m0 0a6.75 6.75 0 016.75 6.75v2.25A3.75 3.75 0 0115 18h-6a3.75 3.75 0 01-3.75-3.75V12A6.75 6.75 0 0112 5.25zm-3 6h.008v.008H9v-.008zm6 0h.008v.008H15v-.008zm-5.25 3a3.75 3.75 0 004.5 0M9 18v1.125A1.875 1.875 0 0010.875 21h2.25A1.875 1.875 0 0015 19.125V18" />
+        </svg>
+      );
     default:
       return (
         <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className={cls}>
@@ -86,6 +92,13 @@ function getModuleColors(icono: string | null) {
         shadow: "shadow-purple-500/25",
         iconBg: "bg-purple-100",
         iconText: "text-purple-700",
+      };
+    case "asistente":
+      return {
+        bg: "from-violet-500 to-indigo-600",
+        shadow: "shadow-violet-500/25",
+        iconBg: "bg-violet-100",
+        iconText: "text-violet-700",
       };
     default:
       return {
