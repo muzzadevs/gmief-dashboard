@@ -273,6 +273,8 @@ model SolicitudCredencialItem {
   id              Int      @id @default(autoincrement())
   solicitud_id    Int
   ministerio_id   Int
+  numero_credencial String   @unique @db.VarChar(20)
+  token_verificacion String  @unique @db.Char(32)
   expedida        Boolean  @default(false)
   fecha_expedicion DateTime?
   solicitud       SolicitudCredencial @relation(fields: [solicitud_id], references: [id], onDelete: Cascade)

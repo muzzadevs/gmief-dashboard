@@ -74,6 +74,8 @@ export async function GET(
 
         return {
           id: item.id,
+          numero_credencial: item.numero_credencial,
+          token_verificacion: item.token_verificacion,
           expedida: item.expedida,
           fecha_expedicion: item.fecha_expedicion,
           ministerio: {

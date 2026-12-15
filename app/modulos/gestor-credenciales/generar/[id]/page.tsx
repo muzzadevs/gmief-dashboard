@@ -1,12 +1,12 @@
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState, useCallback, useMemo } from "react";
 import { useRouter, useParams } from "next/navigation";
 import dynamic from "next/dynamic";
 import Image from "next/image";
 import LoaderPersonalizado from "../../../../components/LoaderPersonalizado";
 import Toast, { useToast } from "../../../../components/Toast";
-import type { CredentialData } from "../../../../components/CredentialCard";
+import type { CredentialArtworkData } from "@/lib/credentialArtwork";
 import { generateCredentialPdf } from "@/lib/credentialPdf";
 import { useCredencialesPermissions } from "@/app/hooks/useCredencialesPermissions";
 
@@ -32,6 +32,8 @@ type MinisterioItem = {
 
 type SolicitudItem = {
   id: number;
+  numero_credencial: string;
+  token_verificacion: string;
   expedida: boolean;
   fecha_expedicion: string | null;
   ministerio: MinisterioItem;
@@ -45,6 +47,21 @@ type SolicitudDetail = {
   items: SolicitudItem[];
 };
 
+function getCredentialData(item: SolicitudItem): CredentialArtworkData {
+  const { ministerio, numero_credencial, token_verificacion, fecha_expedicion } = item;
+  return {
+    nombre: ministerio.nombre,
+    apellidos: ministerio.apellidos,
+    dni: ministerio.dni,
+    nie: ministerio.nie,
+    has_imagen: ministerio.has_imagen,
+    ministerio_id: ministerio.id,
+    numero_credencial,
+    token_verificacion,
+    fecha_expedicion,
+  };
+}
+
 export default function SolicitudDetalle() {
   const router = useRouter();
   const { ready, canCreate } = useCredencialesPermissions();
@@ -55,24 +72,20 @@ export default function SolicitudDetalle() {
   const [previewItem, setPreviewItem] = useState<SolicitudItem | null>(null);
   const [expediting, setExpediting] = useState<number | null>(null);
   const { toast, showSuccess, showError, hideToast } = useToast();
+  const previewData = useMemo(() => previewItem && getCredentialData(previewItem), [previewItem]);
 
   useEffect(() => {
     if (ready && !canCreate) router.replace("/modulos/gestor-credenciales");
   }, [ready, canCreate, router]);
 
   const fetchSolicitud = useCallback(async () => {
-    try {
-      setLoading(true);
-      const res = await fetch(`/api/solicitudes-credencial/${solicitudId}`);
-      const json = await res.json();
-      if (json.ok && json.data) {
-        setSolicitud(json.data);
-      }
-    } catch (err) {
-      console.error("Error fetching solicitud:", err);
-    } finally {
-      setLoading(false);
-    }
+    return fetch(`/api/solicitudes-credencial/${solicitudId}`)
+      .then((res) => res.json())
+      .then((json) => {
+        if (json.ok && json.data) setSolicitud(json.data);
+      })
+      .catch((err) => console.error("Error fetching solicitud:", err))
+      .finally(() => setLoading(false));
   }, [solicitudId]);
 
   useEffect(() => {
@@ -81,57 +94,39 @@ export default function SolicitudDetalle() {
 
   const handleExpedir = async (item: SolicitudItem) => {
     setExpediting(item.id);
+    let confirmed = item.expedida && Boolean(item.fecha_expedicion);
     try {
-      // 1. Generate PDF download
-      const pdfData = {
-        nombre: item.ministerio.nombre,
-        apellidos: item.ministerio.apellidos,
-        codigo: item.ministerio.codigo,
-        dni: item.ministerio.dni,
-        nie: item.ministerio.nie,
-        zona_nombre: item.ministerio.zona_nombre,
-        zona_codigo: item.ministerio.zona_codigo,
-        has_imagen: item.ministerio.has_imagen,
-        ministerio_id: item.ministerio.id,
-        iglesia_nombre: item.ministerio.iglesia_nombre,
-      };
-      await generateCredentialPdf(pdfData);
-
-      // 2. Mark as expedited in backend
-      const res = await fetch(`/api/solicitudes-credencial/${solicitudId}/expedir`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ item_id: item.id }),
-      });
-
-      const json = await res.json();
-      if (json.ok) {
-        showSuccess(`Credencial expedida para ${item.ministerio.nombre} ${item.ministerio.apellidos || ""}`);
-        await fetchSolicitud();
-      } else {
-        showError(json.error || "Error al expedir credencial");
+      let pdfData = getCredentialData(item);
+      if (!confirmed) {
+        const res = await fetch(`/api/solicitudes-credencial/${solicitudId}/expedir`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ item_id: item.id }),
+        });
+        const json = await res.json();
+        if (!res.ok || !json.ok) {
+          showError(json.error || "Error al expedir la credencial");
+          return;
+        }
+        pdfData = {
+          ...pdfData,
+          numero_credencial: json.data.numero_credencial,
+          token_verificacion: json.data.token_verificacion,
+          fecha_expedicion: json.data.fecha_expedicion,
+        };
+        confirmed = true;
       }
+
+      await generateCredentialPdf(pdfData);
+      showSuccess(item.expedida ? "PDF descargado" : `Credencial expedida para ${getDisplayName(item.ministerio)}`);
     } catch (err) {
-      console.error("Error expeding:", err);
-      showError("Error al expedir credencial");
+      console.error("Error en la expedición o descarga:", err);
+      showError(confirmed ? "No se pudo descargar el PDF. Puedes volver a descargarlo desde la solicitud." : "Error al expedir la credencial");
     } finally {
+      if (confirmed && (!item.expedida || !item.fecha_expedicion)) await fetchSolicitud();
       setExpediting(null);
     }
   };
-
-  const getCredentialData = (m: MinisterioItem): CredentialData => ({
-    nombre: m.nombre,
-    apellidos: m.apellidos,
-    codigo: m.codigo,
-    dni: m.dni,
-    nie: m.nie,
-    zona_nombre: m.zona_nombre,
-    zona_codigo: m.zona_codigo,
-    has_imagen: m.has_imagen,
-    ministerio_id: m.id,
-    iglesia_nombre: m.iglesia_nombre,
-    cargos: m.cargos,
-  });
 
   const getDisplayName = (m: MinisterioItem) =>
     m.alias ? m.alias : `${m.nombre} ${m.apellidos || ""}`.trim();
@@ -285,11 +280,10 @@ export default function SolicitudDetalle() {
 
                   {/* Actions */}
                   <div className="flex flex-col gap-2 flex-shrink-0">
-                    {!item.expedida && (
-                      <>
                         <button
                           type="button"
                           className="btn-primary bg-blue-600 text-white hover:bg-blue-700 shadow-md text-xs"
+                          aria-label="Vista previa de la credencial"
                           onClick={() => setPreviewItem(item)}
                         >
                           <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-4 h-4">
@@ -301,8 +295,9 @@ export default function SolicitudDetalle() {
                         <button
                           type="button"
                           className="btn-primary bg-amber-500 text-white hover:bg-amber-600 shadow-md text-xs disabled:opacity-50"
+                          aria-label={item.expedida ? "Descargar PDF" : "Expedir credencial"}
                           onClick={() => handleExpedir(item)}
-                          disabled={isExpediting}
+                          disabled={expediting !== null}
                         >
                           {isExpediting ? (
                             <svg className="animate-spin w-4 h-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
@@ -314,10 +309,8 @@ export default function SolicitudDetalle() {
                               <path strokeLinecap="round" strokeLinejoin="round" d="M6.72 13.829c-.24.03-.48.062-.72.096m.72-.096a42.415 42.415 0 0110.56 0m-10.56 0L6.34 18m10.94-4.171c.24.03.48.062.72.096m-.72-.096L17.66 18m0 0l.229 2.523a1.125 1.125 0 01-1.12 1.227H7.231c-.662 0-1.18-.568-1.12-1.227L6.34 18m11.318 0h1.091A2.25 2.25 0 0021 15.75V9.456c0-1.081-.768-2.015-1.837-2.175a48.055 48.055 0 00-1.913-.247M6.34 18H5.25A2.25 2.25 0 013 15.75V9.456c0-1.081.768-2.015 1.837-2.175a48.041 48.041 0 011.913-.247m10.5 0a48.536 48.536 0 00-10.5 0m10.5 0V3.375c0-.621-.504-1.125-1.125-1.125h-8.25c-.621 0-1.125.504-1.125 1.125v3.659M18.75 7.131H5.25" />
                             </svg>
                           )}
-                          <span className="hidden sm:inline">Expedir</span>
+                          <span className="hidden sm:inline">{item.expedida ? "Descargar PDF" : "Expedir"}</span>
                         </button>
-                      </>
-                    )}
                     {item.expedida && item.fecha_expedicion && (
                       <span className="text-[10px] text-emerald-600 text-center">
                         {new Date(item.fecha_expedicion).toLocaleDateString("es-ES")}
@@ -332,7 +325,7 @@ export default function SolicitudDetalle() {
       </div>
 
       {/* 3D Preview Modal */}
-      {previewItem && (
+      {previewItem && previewData && (
         <div
           className="fixed inset-0 z-modal flex items-center justify-center bg-black/90 backdrop-blur-md p-4"
           onClick={() => setPreviewItem(null)}
@@ -344,11 +337,7 @@ export default function SolicitudDetalle() {
             <div className="flex items-center justify-between px-2">
               <h3 className="text-white font-bold text-lg">
                 {getDisplayName(previewItem.ministerio)}
-                {previewItem.ministerio.codigo && (
-                  <span className="ml-2 text-sm font-mono text-white/50">
-                    {previewItem.ministerio.codigo}
-                  </span>
-                )}
+                <span className="ml-2 text-xs font-mono text-white/60">{previewItem.numero_credencial}</span>
               </h3>
               <button
                 type="button"
@@ -361,12 +350,13 @@ export default function SolicitudDetalle() {
               </button>
             </div>
 
-            <CredentialCard3D key={previewItem.id} data={getCredentialData(previewItem.ministerio)} />
+            <CredentialCard3D key={previewItem.id} data={previewData} />
 
             <div className="flex gap-3 justify-center mt-2">
               <button
                 type="button"
-                className="btn-primary bg-gradient-to-r from-amber-500 to-orange-500 text-white hover:from-amber-600 hover:to-orange-600 shadow-lg shadow-amber-500/25 text-sm px-6 py-2.5"
+                className="btn-primary bg-gradient-to-r from-amber-500 to-orange-500 text-white hover:from-amber-600 hover:to-orange-600 shadow-lg shadow-amber-500/25 text-sm px-6 py-2.5 disabled:opacity-50"
+                disabled={expediting !== null}
                 onClick={() => {
                   handleExpedir(previewItem);
                   setPreviewItem(null);
@@ -375,7 +365,7 @@ export default function SolicitudDetalle() {
                 <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-5 h-5">
                   <path strokeLinecap="round" strokeLinejoin="round" d="M6.72 13.829c-.24.03-.48.062-.72.096m.72-.096a42.415 42.415 0 0110.56 0m-10.56 0L6.34 18m10.94-4.171c.24.03.48.062.72.096m-.72-.096L17.66 18m0 0l.229 2.523a1.125 1.125 0 01-1.12 1.227H7.231c-.662 0-1.18-.568-1.12-1.227L6.34 18m11.318 0h1.091A2.25 2.25 0 0021 15.75V9.456c0-1.081-.768-2.015-1.837-2.175a48.055 48.055 0 00-1.913-.247M6.34 18H5.25A2.25 2.25 0 013 15.75V9.456c0-1.081.768-2.015 1.837-2.175a48.041 48.041 0 011.913-.247m10.5 0a48.536 48.536 0 00-10.5 0m10.5 0V3.375c0-.621-.504-1.125-1.125-1.125h-8.25c-.621 0-1.125.504-1.125 1.125v3.659M18.75 7.131H5.25" />
                 </svg>
-                Expedir Credencial y Descargar PDF
+                {previewItem.expedida ? "Descargar PDF" : "Expedir y descargar PDF"}
               </button>
               <button
                 type="button"

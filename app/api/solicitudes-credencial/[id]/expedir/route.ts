@@ -23,71 +23,76 @@ export async function POST(
       );
     }
 
-    // Verificar que el item pertenece a esta solicitud
-    const item = await prisma.solicitudCredencialItem.findFirst({
-      where: {
-        id: Number(item_id),
-        solicitud_id: Number(id),
-      },
-    });
-
-    if (!item) {
-      return NextResponse.json(
-        { ok: false, error: "Item no encontrado en esta solicitud" },
-        { status: 404 }
-      );
+    const solicitudId = Number(id);
+    const itemId = Number(item_id);
+    if (!Number.isSafeInteger(solicitudId) || solicitudId < 1 || !Number.isSafeInteger(itemId) || itemId < 1) {
+      return NextResponse.json({ ok: false, error: "Identificador no válido" }, { status: 400 });
     }
 
-    // Marcar como expedido
-    const fechaExpedicion = new Date();
-    await prisma.solicitudCredencialItem.update({
-      where: { id: Number(item_id) },
+    const result = await prisma.$transaction(async (tx) => {
+      // Serializar la expedición de los items de una misma solicitud.
+      await tx.$queryRaw`SELECT id FROM solicitudes_credencial WHERE id = ${solicitudId} FOR UPDATE`;
+      const item = await tx.solicitudCredencialItem.findFirst({
+        where: { id: itemId, solicitud_id: solicitudId },
+        select: {
+          id: true,
+          numero_credencial: true,
+          token_verificacion: true,
+          expedida: true,
+          fecha_expedicion: true,
+          ministerio: { select: { activo: true, tipo: true } },
+        },
+      });
+      if (!item) return { error: "Item no encontrado en esta solicitud", status: 404 } as const;
+      if (!item.ministerio.activo || item.ministerio.tipo !== "MINISTERIO") {
+        return { error: "El ministerio no está disponible para expedir una credencial", status: 409 } as const;
+      }
+      if (item.expedida && item.fecha_expedicion) {
+        return { item, fechaExpedicion: item.fecha_expedicion, estado: null };
+      }
+
+      const fechaExpedicion = new Date();
+      await tx.solicitudCredencialItem.update({
+        where: { id: item.id },
+        data: { expedida: true, fecha_expedicion: fechaExpedicion },
+      });
+      const pendientes = await tx.solicitudCredencialItem.count({ where: { solicitud_id: solicitudId, expedida: false } });
+      const estado = pendientes === 0 ? "COMPLETADA" : "EN_PROCESO";
+      await tx.solicitudCredencial.update({ where: { id: solicitudId }, data: { estado } });
+      return { item, fechaExpedicion, estado };
+    });
+
+    if ("error" in result) {
+      return NextResponse.json({ ok: false, error: result.error }, { status: result.status });
+    }
+
+    const { item, fechaExpedicion, estado } = result;
+    if (estado) {
+      await registrarAuditoria(req, {
+        accion: "EXPEDIR",
+        entidad: "Credencial",
+        entidadId: item.id,
+        resumen: "Expidió la credencial",
+        campos: ["expedida", "fecha_expedicion", "estado"],
+        detalles: { solicitud_id: solicitudId, estado_solicitud: estado },
+        cambios: {
+          expedida: { anterior: item.expedida ? "Sí" : "No", nuevo: "Sí" },
+          fecha_expedicion: {
+            anterior: item.fecha_expedicion?.toISOString().slice(0, 10) ?? null,
+            nuevo: fechaExpedicion.toISOString().slice(0, 10),
+          },
+        },
+      });
+    }
+
+    return NextResponse.json({
+      ok: true,
       data: {
-        expedida: true,
+        numero_credencial: item.numero_credencial,
+        token_verificacion: item.token_verificacion,
         fecha_expedicion: fechaExpedicion,
       },
     });
-
-    // Verificar si todos los items están expedidos para marcar como EN_PROCESO o COMPLETADA
-    const allItems = await prisma.solicitudCredencialItem.findMany({
-      where: { solicitud_id: Number(id) },
-    });
-
-    const allExpedidos = allItems.every((i) => i.id === Number(item_id) || i.expedida);
-    const someExpedidos = allItems.some((i) => i.id === Number(item_id) || i.expedida);
-
-    if (allExpedidos) {
-      await prisma.solicitudCredencial.update({
-        where: { id: Number(id) },
-        data: { estado: "COMPLETADA" },
-      });
-    } else if (someExpedidos) {
-      await prisma.solicitudCredencial.update({
-        where: { id: Number(id) },
-        data: { estado: "EN_PROCESO" },
-      });
-    }
-
-    await registrarAuditoria(req, {
-      accion: "EXPEDIR",
-      entidad: "Credencial",
-      entidadId: item.id,
-      resumen: "Expidió la credencial",
-      campos: ["expedida", "fecha_expedicion", "estado"],
-      detalles: { solicitud_id: Number(id), estado_solicitud: allExpedidos ? "COMPLETADA" : someExpedidos ? "EN_PROCESO" : "PENDIENTE" },
-      cambios: {
-        expedida: {
-          anterior: item.expedida ? "Sí" : "No",
-          nuevo: "Sí",
-        },
-        fecha_expedicion: {
-          anterior: item.fecha_expedicion?.toISOString().slice(0, 10) ?? null,
-          nuevo: fechaExpedicion.toISOString().slice(0, 10),
-        },
-      },
-    });
-
-    return NextResponse.json({ ok: true });
   } catch (error) {
     console.error(`[POST /api/solicitudes-credencial/${id}/expedir] Error:`, error);
     return NextResponse.json(

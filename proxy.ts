@@ -27,6 +27,7 @@ const PUBLIC_EXTENSIONS = [".ico", ".png", ".jpg", ".jpeg", ".svg", ".webp", ".c
 function isPublicRoute(pathname: string): boolean {
   // Rutas exactas públicas
   if (PUBLIC_PATHS.includes(pathname)) return true;
+  if (/^\/verify\/[^/]+(?:\/foto)?$/.test(pathname)) return true;
 
   // Prefijos públicos
   if (PUBLIC_PREFIXES.some((prefix) => pathname.startsWith(prefix))) return true;

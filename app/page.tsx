@@ -118,10 +118,11 @@ export default function Home() {
                   id="usuario"
                   type="text"
                   value={user}
-                  onChange={(e) => setUser(e.target.value)}
+                  onChange={(e) => setUser(e.target.value.toUpperCase())}
                   className="input-glass w-full"
                   placeholder="Introduce tu usuario"
                   autoComplete="username"
+                  autoCapitalize="characters"
                   disabled={isLoading}
                 />
               </div>

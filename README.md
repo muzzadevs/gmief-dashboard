@@ -49,6 +49,20 @@ Abre [http://localhost:3000](http://localhost:3000) para ver la app en acción.
    por `https://filadelfiaconecta.com`, no por `:3000`. Las solicitudes HTTP se
    redirigen a HTTPS, excepto la ruta ACME para renovar certificados.
 
+### Verificación pública de credenciales
+
+El QR utiliza `https://filadelfiaconecta.com/verify/<token>` con un token aleatorio
+distinto del número impreso. Se requiere acceso público HTTPS a ese dominio y su
+ruta `/verify`. Solo se muestran datos básicos cuando la credencial está expedida,
+vigente y corresponde a un ministerio activo. Cualquiera que tenga el enlace puede
+ver esos datos; el token no sustituye la comprobación presencial de la foto.
+
+La migración `20261215190000_add_credential_verification_number` asigna números y
+tokens a las solicitudes existentes. Los PDF anteriores no contienen el nuevo QR ni
+esos números: para utilizarlos hay que volver a descargarlos desde la solicitud.
+Fuera de Docker, aplica las migraciones antes de iniciar la nueva versión con
+`npx prisma migrate deploy`.
+
 ### Claves de cifrado de DNI/NIE
 
 Configura `ENCRYPTION_KEY` como secreto de entorno en el despliegue. Si hay registros

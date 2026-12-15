@@ -59,7 +59,7 @@ export function isSuperAdminCredentials(username: string, password: string): boo
   return Boolean(
     configuredUsername &&
     configuredPassword &&
-    username === configuredUsername &&
+    username.toUpperCase() === configuredUsername.toUpperCase() &&
     password === configuredPassword
   );
 }

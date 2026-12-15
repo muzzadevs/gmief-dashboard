@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { randomBytes } from "node:crypto";
 import { prisma } from "@/lib/prisma";
 import {
   getCredencialesAccess,
@@ -102,12 +103,12 @@ export async function POST(req: Request) {
         items: {
           create: ministerio_ids.map((id: number) => ({
             ministerio_id: Number(id),
+            numero_credencial: `IEF-${randomBytes(8).toString("hex").toUpperCase()}`,
+            token_verificacion: randomBytes(16).toString("hex").toUpperCase(),
           })),
         },
       },
-      include: {
-        items: true,
-      },
+      select: { id: true },
     });
 
     await registrarAuditoria(req, {
