@@ -25,7 +25,8 @@ Abre [http://localhost:3000](http://localhost:3000) para ver la app en acción.
 ## 🚀 Despliegue con Docker
 
 1. Crea `.env` a partir de `.env.example` y configura contraseñas seguras para
-   MariaDB, `ENCRYPTION_KEY` y `JWT_SECRET`. Genera las claves con:
+   MariaDB, `ENCRYPTION_KEY`, `JWT_SECRET` y las credenciales de superadministrador
+   (`SUPERADMIN_USERNAME` y `SUPERADMIN_PASSWORD`). Genera las claves con:
 
    ```bash
    # ENCRYPTION_KEY
