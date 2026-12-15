@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState, useCallback, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
 import LoaderPersonalizado from "../../../components/LoaderPersonalizado";
 import Toast, { useToast } from "../../../components/Toast";
-import { searchIncludes } from "@/lib/search";
+import Combobox from "../../../components/ui/Combobox";
+import { ministerioMatchesSearch } from "@/lib/search";
 import { useCredencialesPermissions } from "@/app/hooks/useCredencialesPermissions";
 
 type MinisterioBuscar = {
@@ -15,6 +16,7 @@ type MinisterioBuscar = {
   alias: string | null;
   codigo: string | null;
   has_imagen: boolean;
+  iglesia_id: number;
   iglesia_nombre: string;
   zona_nombre: string;
   zona_codigo: string;
@@ -25,8 +27,11 @@ export default function SolicitarCredenciales() {
   const router = useRouter();
   const { ready, canRequest } = useCredencialesPermissions();
   const [ministerios, setMinisterios] = useState<MinisterioBuscar[]>([]);
+  const [iglesias, setIglesias] = useState<{ id: number; nombre: string }[]>([]);
   const [loading, setLoading] = useState(true);
+  const [errorCarga, setErrorCarga] = useState(false);
   const [busqueda, setBusqueda] = useState("");
+  const [iglesiaId, setIglesiaId] = useState("");
   const [seleccionados, setSeleccionados] = useState<Set<number>>(new Set());
   const [creando, setCreando] = useState(false);
   const { toast, showSuccess, showError, hideToast } = useToast();
@@ -36,15 +41,20 @@ export default function SolicitarCredenciales() {
   }, [ready, canRequest, router]);
 
   const fetchMinisterios = useCallback(async () => {
+    setLoading(true);
+    setErrorCarga(false);
     try {
-      setLoading(true);
-      const res = await fetch("/api/ministerios/buscar?q=");
+      const res = await fetch("/api/ministerios/buscar");
       const json = await res.json();
-      if (json.ok && json.data) {
-        setMinisterios(json.data);
+      if (!res.ok || !json.ok) {
+        setErrorCarga(true);
+        return;
       }
+      setMinisterios(json.data);
+      setIglesias(json.iglesias);
     } catch (err) {
       console.error("Error fetching ministerios:", err);
+      setErrorCarga(true);
     } finally {
       setLoading(false);
     }
@@ -53,6 +63,10 @@ export default function SolicitarCredenciales() {
   useEffect(() => {
     if (ready && canRequest) fetchMinisterios();
   }, [ready, canRequest, fetchMinisterios]);
+
+  const filtrados = useMemo(() => ministerios.filter((m) => (
+    (!iglesiaId || m.iglesia_id === Number(iglesiaId)) && ministerioMatchesSearch(m, busqueda)
+  )), [ministerios, iglesiaId, busqueda]);
 
   const toggleSeleccion = (id: number) => {
     setSeleccionados((prev) => {
@@ -67,23 +81,11 @@ export default function SolicitarCredenciales() {
   };
 
   const selectAll = () => {
-    const filtrados = getMinisteriosFiltrados();
     setSeleccionados(new Set(filtrados.map((m) => m.id)));
   };
 
   const clearSelection = () => {
     setSeleccionados(new Set());
-  };
-
-  const getMinisteriosFiltrados = () => {
-    if (!busqueda.trim()) return ministerios;
-    return ministerios.filter(
-      (m) =>
-        searchIncludes(m.nombre, busqueda) ||
-        (m.apellidos && searchIncludes(m.apellidos, busqueda)) ||
-        (m.alias && searchIncludes(m.alias, busqueda)) ||
-        (m.codigo && searchIncludes(m.codigo, busqueda))
-    );
   };
 
   const handleCrearSolicitud = async () => {
@@ -118,8 +120,6 @@ export default function SolicitarCredenciales() {
       setCreando(false);
     }
   };
-
-  const filtrados = getMinisteriosFiltrados();
 
   const getDisplayName = (m: MinisterioBuscar) =>
     m.alias ? m.alias : `${m.nombre} ${m.apellidos || ""}`.trim();
@@ -157,9 +157,24 @@ export default function SolicitarCredenciales() {
                 type="text"
                 value={busqueda}
                 onChange={(e) => setBusqueda(e.target.value)}
-                placeholder="Buscar por nombre, apellidos, alias o código..."
+                aria-label="Buscar ministerios"
+                placeholder="Nombre completo, alias/apodo o código..."
                 className="input-glass w-full"
                 autoComplete="off"
+              />
+            </div>
+            <div className="w-full sm:w-56">
+              <Combobox
+                aria-label="Filtrar por iglesia"
+                options={[
+                  { value: "", label: "Todas las iglesias" },
+                  ...iglesias.map((iglesia) => ({ value: String(iglesia.id), label: iglesia.nombre })),
+                ]}
+                value={iglesiaId}
+                onChange={setIglesiaId}
+                searchPlaceholder="Buscar iglesia..."
+                emptyMessage="No se encontraron iglesias."
+                disabled={loading || errorCarga}
               />
             </div>
             <div className="flex flex-row items-center gap-2 w-full sm:w-auto">
@@ -219,10 +234,14 @@ export default function SolicitarCredenciales() {
         <div className="w-full max-w-4xl">
           {loading ? (
             <LoaderPersonalizado>Cargando ministerios...</LoaderPersonalizado>
+          ) : errorCarga ? (
+            <div role="alert" className="text-center text-white/60 py-12 text-sm">
+              No se pudieron cargar los ministerios. <button type="button" onClick={fetchMinisterios} className="text-white underline">Reintentar</button>
+            </div>
           ) : filtrados.length === 0 ? (
             <div className="text-center text-white/60 py-12 text-sm">
-              {busqueda.trim()
-                ? "No se encontraron ministerios con esa búsqueda"
+              {busqueda.trim() || iglesiaId
+                ? "No se encontraron ministerios con esos filtros"
                 : "No hay ministerios disponibles"}
             </div>
           ) : (

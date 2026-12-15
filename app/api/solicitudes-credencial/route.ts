@@ -1,6 +1,10 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { requireCredencialesPermission } from "@/lib/credencialesPermissions";
+import {
+  getCredencialesAccess,
+  ministeriosSolicitablesWhere,
+  requireCredencialesPermission,
+} from "@/lib/credencialesPermissions";
 import { registrarAuditoria } from "@/lib/auditoria";
 
 // GET: Obtener todas las solicitudes con conteo de items
@@ -62,10 +66,10 @@ export async function GET(req: Request) {
 
 // POST: Crear nueva solicitud con ministerios seleccionados
 export async function POST(req: Request) {
-  const denied = await requireCredencialesPermission(req, "solicitar");
-  if (denied) return denied;
-
   try {
+    const access = await getCredencialesAccess(req, "solicitar");
+    if ("denied" in access) return access.denied;
+
     const body = await req.json();
     const { ministerio_ids, notas } = body;
 
@@ -76,18 +80,18 @@ export async function POST(req: Request) {
       );
     }
 
-    // Verificar que todos los ministerios existen
+    // Aplicar los mismos criterios que en el listado de solicitud.
     const ministerios = await prisma.ministerio.findMany({
       where: {
         id: { in: ministerio_ids.map(Number) },
-        activo: true,
+        ...ministeriosSolicitablesWhere(access.zonaId),
       },
       select: { id: true },
     });
 
     if (ministerios.length !== ministerio_ids.length) {
       return NextResponse.json(
-        { ok: false, error: "Algunos ministerios seleccionados no existen o están inactivos" },
+        { ok: false, error: "Algunos ministerios seleccionados no están disponibles para esta solicitud" },
         { status: 400 }
       );
     }

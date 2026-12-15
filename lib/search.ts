@@ -13,3 +13,17 @@ export function searchIncludes(text: string, query: string): boolean {
 export function searchStartsWith(text: string, query: string): boolean {
   return normalizeSearchText(text).startsWith(normalizeSearchText(query));
 }
+
+export function ministerioMatchesSearch(
+  ministerio: { nombre: string; apellidos: string | null; alias: string | null; codigo: string | null },
+  query: string
+): boolean {
+  const normalizedQuery = normalizeSearchText(query);
+  if (!normalizedQuery) return true;
+
+  const { nombre, apellidos, alias, codigo } = ministerio;
+  const nombreCompleto = [nombre.trim(), apellidos?.trim()].filter(Boolean).join(" ");
+  return [nombreCompleto, alias, codigo].some(
+    (value) => value != null && normalizeSearchText(value).includes(normalizedQuery)
+  );
+}

@@ -8,6 +8,14 @@ export async function requireCredencialesPermission(
   request: Request,
   permission: CredencialesPermission
 ): Promise<NextResponse | null> {
+  const access = await getCredencialesAccess(request, permission);
+  return "denied" in access ? access.denied : null;
+}
+
+export async function getCredencialesAccess(
+  request: Request,
+  permission: CredencialesPermission
+): Promise<{ denied: NextResponse } | { zonaId: number | null }> {
   const cookieToken = request.headers
     .get("cookie")
     ?.split(";")
@@ -22,19 +30,19 @@ export async function requireCredencialesPermission(
   const payload = token ? verifyToken(token) : null;
 
   if (!payload) {
-    return NextResponse.json({ ok: false, error: "NO_AUTH" }, { status: 401 });
+    return { denied: NextResponse.json({ ok: false, error: "NO_AUTH" }, { status: 401 }) };
   }
 
-  if (payload.isSuperAdmin) return null;
+  if (payload.isSuperAdmin) return { zonaId: null };
 
   if (!payload.ministerioId) {
-    return NextResponse.json({ ok: false, error: "Sin permisos" }, { status: 403 });
+    return { denied: NextResponse.json({ ok: false, error: "Sin permisos" }, { status: 403 }) };
   }
 
   const [ministerio, modulo] = await Promise.all([
     prisma.ministerio.findUnique({
       where: { id: payload.ministerioId },
-      select: { activo: true },
+      select: { activo: true, iglesia: { select: { zona_id: true } } },
     }),
     prisma.modulo.findFirst({
       where: { href: "/modulos/gestor-credenciales", activo: true },
@@ -43,13 +51,21 @@ export async function requireCredencialesPermission(
   ]);
 
   if (!ministerio?.activo || !modulo) {
-    return NextResponse.json({ ok: false, error: "Sin permisos" }, { status: 403 });
+    return { denied: NextResponse.json({ ok: false, error: "Sin permisos" }, { status: 403 }) };
   }
 
   const permisos = await resolverPermisos(payload.ministerioId);
   if (!permisos[modulo.id]?.includes(permission)) {
-    return NextResponse.json({ ok: false, error: "Sin permisos" }, { status: 403 });
+    return { denied: NextResponse.json({ ok: false, error: "Sin permisos" }, { status: 403 }) };
   }
 
-  return null;
+  return { zonaId: ministerio.iglesia.zona_id };
+}
+
+export function ministeriosSolicitablesWhere(zonaId: number | null) {
+  return {
+    activo: true,
+    tipo: "MINISTERIO",
+    ...(zonaId === null ? {} : { iglesia: { zona_id: zonaId } }),
+  };
 }
