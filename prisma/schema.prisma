@@ -265,8 +265,20 @@ model SolicitudCredencial {
   estado      String   @default("PENDIENTE") @db.VarChar(20) // PENDIENTE, EN_PROCESO, COMPLETADA
   notas       String?  @db.VarChar(500)
   items       SolicitudCredencialItem[]
+  adjuntos    SolicitudCredencialAdjunto[]
 
   @@map("solicitudes_credencial")
+}
+
+model SolicitudCredencialAdjunto {
+  id           Int                 @id @default(autoincrement())
+  solicitud_id Int
+  tipo         String              @db.VarChar(20)
+  contenido    Bytes               @db.LongBlob
+  solicitud    SolicitudCredencial @relation(fields: [solicitud_id], references: [id], onDelete: Cascade)
+
+  @@index([solicitud_id])
+  @@map("solicitud_credencial_adjuntos")
 }
 
 model SolicitudCredencialItem {

@@ -80,9 +80,11 @@ export function proxy(request: NextRequest) {
 export const config = {
   matcher: [
     /*
-     * Match all paths except static files inside _next
+     * The upload endpoint enforces its own authentication and bounded body size.
+     * Excluding it avoids Proxy truncating multipart bodies at 10 MB.
+     * Match all other paths except static files inside _next.
      * https://nextjs.org/docs/app/building-your-application/routing/middleware#matcher
      */
-    "/((?!_next/static|_next/image|favicon.ico).*)",
+    "/((?!api/solicitudes-credencial/?$|_next/static|_next/image|favicon.ico).*)",
   ],
 };

@@ -22,6 +22,7 @@ export interface CredentialArtworkData {
   nie: string | null;
   has_imagen: boolean;
   ministerio_id: number;
+  codigo_ministerio: string | null;
   numero_credencial: string;
   token_verificacion: string;
   fecha_expedicion: string | null;
@@ -126,7 +127,7 @@ function drawQr(ctx: CanvasRenderingContext2D, url: string) {
   const modules = qr.getModuleCount();
   const quietZone = 4;
   const size = 182;
-  const x = 1233 + ADDED_WIDTH, y = 690;
+  const x = 1233 + ADDED_WIDTH, y = 749;
   const pitch = size / (modules + quietZone * 2);
   const edge = (module: number) => Math.round((module + quietZone) * pitch * RESOLUTION) / RESOLUTION;
   ctx.fillStyle = "#fff";
@@ -141,30 +142,7 @@ function drawQr(ctx: CanvasRenderingContext2D, url: string) {
 
 function drawSymbol(ctx: CanvasRenderingContext2D, logo: HTMLImageElement) {
   // The existing IEF asset is a horizontal lockup. Reuse its original emblem in the square logo slot.
-  ctx.drawImage(logo, 16, 41, 237, 236, 54, 700, 172, 171);
-}
-
-function drawShield(ctx: CanvasRenderingContext2D) {
-  ctx.beginPath();
-  ctx.moveTo(76, 913);
-  ctx.quadraticCurveTo(67, 919, 57, 921);
-  ctx.lineTo(57, 931);
-  ctx.quadraticCurveTo(57, 946, 76, 958);
-  ctx.quadraticCurveTo(95, 946, 95, 931);
-  ctx.lineTo(95, 921);
-  ctx.quadraticCurveTo(85, 919, 76, 913);
-  ctx.closePath();
-  ctx.strokeStyle = NAVY;
-  ctx.lineWidth = 3.6;
-  ctx.stroke();
-  ctx.beginPath();
-  ctx.moveTo(76, 917);
-  ctx.lineTo(62, 923);
-  ctx.lineTo(62, 931);
-  ctx.quadraticCurveTo(62, 943, 76, 953);
-  ctx.closePath();
-  ctx.fillStyle = NAVY;
-  ctx.fill();
+  ctx.drawImage(logo, 16, 41, 237, 236, 54, 759, 172, 171);
 }
 
 function drawFront(data: CredentialArtworkData, maps: HTMLImageElement, photo: HTMLImageElement | null, logo: HTMLImageElement) {
@@ -176,7 +154,7 @@ function drawFront(data: CredentialArtworkData, maps: HTMLImageElement, photo: H
   line(ctx, 918 + ADDED_WIDTH / 2, 143, 1051 + ADDED_WIDTH / 2, 143, "#07557c", 3);
 
   ctx.textAlign = "left";
-  ctx.drawImage(maps, 925 + ADDED_WIDTH, 142);
+  ctx.drawImage(maps, 925 + ADDED_WIDTH, 354);
   drawPortrait(ctx, photo, data.nombre);
   text(ctx, data.nombre.toUpperCase(), 479, 264, 72, 800, INK, 760);
   drawFittingName(ctx, (data.apellidos ?? "").toUpperCase(), 479, 328, 52, 776);
@@ -186,7 +164,7 @@ function drawFront(data: CredentialArtworkData, maps: HTMLImageElement, photo: H
   const issuedAt = data.fecha_expedicion ? new Date(data.fecha_expedicion) : new Date();
   const fields = [
     { label: "DOCUMENTO", value: data.dni || data.nie || "—", y: 412, weight: 500 },
-    { label: "N.º DE CREDENCIAL", value: data.numero_credencial, y: 509, weight: 700 },
+    { label: "CÓDIGO DE MINISTERIO", value: data.codigo_ministerio || "—", y: 509, weight: 700 },
     { label: "VÁLIDA HASTA", value: credentialExpiry(issuedAt), y: 607, weight: 500 },
   ];
   for (const { label, value, y, weight } of fields) {
@@ -197,22 +175,15 @@ function drawFront(data: CredentialArtworkData, maps: HTMLImageElement, photo: H
   line(ctx, 484, 565, 868, 565, RULE);
 
   ctx.fillStyle = NAVY;
-  ctx.fillRect(0, 672, CREDENTIAL_WIDTH, 213);
+  ctx.fillRect(0, 672, CREDENTIAL_WIDTH, CREDENTIAL_HEIGHT - 672);
   drawSymbol(ctx, logo);
-  line(ctx, 272, 703, 272, 859, "#deecf4");
-  text(ctx, "MINISTRO DE CULTO", 371, 767, 67, 800, PAPER, 794);
-  text(ctx, "“Id por todo el mundo y predicad el evangelio", 375, 811, 28, 400, PAPER);
+  line(ctx, 272, 762, 272, 918, "#deecf4");
+  text(ctx, "MINISTRO DE CULTO", 371, 826, 67, 800, PAPER, 794);
+  text(ctx, "“Id por todo el mundo y predicad el evangelio", 375, 870, 28, 400, PAPER);
   const lastVerseLine = "a toda criatura.”";
-  text(ctx, lastVerseLine, 375, 848, 28, 400, PAPER);
-  text(ctx, "Marcos 16:15", 392 + ctx.measureText(lastVerseLine).width, 848, 28, 400, LIGHT_BLUE);
+  text(ctx, lastVerseLine, 375, 907, 28, 400, PAPER);
+  text(ctx, "Marcos 16:15", 392 + ctx.measureText(lastVerseLine).width, 907, 28, 400, LIGHT_BLUE);
   drawQr(ctx, credentialUrl(data.token_verificacion));
-
-  line(ctx, 0, 885, CREDENTIAL_WIDTH, 885, "#d9e4eb");
-  drawShield(ctx);
-  text(ctx, `Credencial oficial emitida por la ${CREDENTIAL_ISSUER}`, 122, 944, 21, 400, INK, 550);
-  line(ctx, 713 + ADDED_WIDTH / 2, 909, 713 + ADDED_WIDTH / 2, 965, NAVY, 2.5);
-  text(ctx, "Esta credencial acredita al portador como Ministro de Culto", 753 + ADDED_WIDTH / 2, 930, 21, 400, INK);
-  text(ctx, "en el ejercicio de su ministerio y funciones eclesiásticas.", 753 + ADDED_WIDTH / 2, 957, 21, 400, INK);
   return canvas;
 }
 
@@ -220,11 +191,11 @@ function drawBack(logo: HTMLImageElement) {
   const { canvas, ctx } = createFace();
   ctx.fillStyle = NAVY;
   ctx.fillRect(0, 0, CREDENTIAL_WIDTH, 162);
-  ctx.fillRect(0, 937, CREDENTIAL_WIDTH, 66);
-  ctx.drawImage(logo, 16, 41, 237, 236, CREDENTIAL_WIDTH / 2 - 29, 13, 58, 58);
+  ctx.fillRect(0, 837, CREDENTIAL_WIDTH, CREDENTIAL_HEIGHT - 837);
+  ctx.drawImage(logo, 16, 41, 237, 236, 44, 29, 104, 104 * 236 / 237);
   ctx.textAlign = "center";
-  text(ctx, "EXTRACTOS DE LEY", CREDENTIAL_WIDTH / 2, 111, 57, 800, PAPER);
-  text(ctx, "Ley 7/1980 de Libertad Religiosa  •  Ley 24/1992 Acuerdo Iglesia-Estado", CREDENTIAL_WIDTH / 2, 143, 22, 400, "#d9e8f2");
+  text(ctx, "EXTRACTOS DE LEY", CREDENTIAL_WIDTH / 2, 79, 57, 800, PAPER);
+  text(ctx, "Ley 7/1980 de Libertad Religiosa  •  Ley 24/1992 Acuerdo Iglesia-Estado", CREDENTIAL_WIDTH / 2, 119, 22, 400, "#d9e8f2");
 
   const paragraphs = [
     "El acceso de los Ministros de Culto de la Iglesia Evangélica Filadelfia a centros o establecimientos penitenciarios, hospitalarios, asistenciales u otros análogos del sector público, es libre y sin limitaciones de horarios para su asistencia religiosa. (Ley 7/1980, Art. 2)",
@@ -234,9 +205,10 @@ function drawBack(logo: HTMLImageElement) {
   const groups = paragraphs.map((paragraph) => {
     const lines: string[] = [];
     let current = "";
-    for (const word of paragraph.split(" ")) {
+    // Keep the full legal citation together even when the paragraph wraps.
+    for (const word of paragraph.match(/\([^)]*\)|\S+/g) ?? []) {
       const candidate = current ? `${current} ${word}` : word;
-      if (ctx.measureText(candidate).width > 1260) {
+      if (current && ctx.measureText(candidate).width > CREDENTIAL_WIDTH - 144) {
         lines.push(current);
         current = word;
       } else {
@@ -249,7 +221,7 @@ function drawBack(logo: HTMLImageElement) {
   const rowHeight = 49;
   const paragraphGap = 48;
   const contentHeight = (groups[0].length + groups[1].length - 1) * rowHeight + paragraphGap;
-  let y = 550 - contentHeight / 2 + 12;
+  let y = (162 + 837) / 2 - contentHeight / 2 + 12;
   for (const row of groups[0]) {
     text(ctx, row, CREDENTIAL_WIDTH / 2, y, 32, 400, INK);
     y += rowHeight;
@@ -260,7 +232,12 @@ function drawBack(logo: HTMLImageElement) {
     text(ctx, row, CREDENTIAL_WIDTH / 2, y, 32, 400, INK);
     y += rowHeight;
   }
-  text(ctx, CREDENTIAL_ISSUER.toUpperCase(), CREDENTIAL_WIDTH / 2, 978, 23, 700, PAPER);
+  text(ctx, CREDENTIAL_ISSUER.toUpperCase(), CREDENTIAL_WIDTH / 2, 876, 23, 700, PAPER);
+  line(ctx, CREDENTIAL_WIDTH / 2, 902, CREDENTIAL_WIDTH / 2, 978, "#deecf4", 2);
+  text(ctx, "Credencial oficial emitida por la", CREDENTIAL_WIDTH / 4, 930, 24, 400, PAPER, CREDENTIAL_WIDTH / 2 - 72);
+  text(ctx, CREDENTIAL_ISSUER, CREDENTIAL_WIDTH / 4, 963, 24, 400, PAPER, CREDENTIAL_WIDTH / 2 - 72);
+  text(ctx, "Esta credencial acredita al portador como Ministro de Culto", CREDENTIAL_WIDTH * 3 / 4, 930, 24, 400, PAPER, CREDENTIAL_WIDTH / 2 - 72);
+  text(ctx, "en el ejercicio de su ministerio y funciones eclesiásticas.", CREDENTIAL_WIDTH * 3 / 4, 963, 24, 400, PAPER, CREDENTIAL_WIDTH / 2 - 72);
   return canvas;
 }
 

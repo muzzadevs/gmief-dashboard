@@ -17,11 +17,18 @@ export async function GET(
     const solicitud = await prisma.solicitudCredencial.findUnique({
       where: { id: Number(id) },
       include: {
+        adjuntos: { select: { id: true }, orderBy: { id: "asc" } },
         items: {
           include: {
             ministerio: {
-              omit: { imagen: true },
-              include: {
+              select: {
+                id: true,
+                nombre: true,
+                apellidos: true,
+                alias: true,
+                codigo: true,
+                dni_encrypted: true,
+                nie_encrypted: true,
                 iglesia: {
                   include: {
                     zona: { select: { nombre: true, codigo: true } },
@@ -59,6 +66,7 @@ export async function GET(
       fecha: solicitud.fecha,
       estado: solicitud.estado,
       notas: solicitud.notas,
+      adjuntos: solicitud.adjuntos,
       items: solicitud.items.map((item) => {
         const m = item.ministerio;
 

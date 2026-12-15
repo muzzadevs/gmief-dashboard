@@ -23,6 +23,7 @@ export default async function VerifyCredential({ params }: { params: Promise<{ t
         select: {
           nombre: true,
           apellidos: true,
+          codigo: true,
           iglesia: { select: { nombre: true, zona: { select: { nombre: true } } } },
         },
       },
@@ -53,6 +54,7 @@ export default async function VerifyCredential({ params }: { params: Promise<{ t
             <dl className="mt-6 grid grid-cols-2 gap-4 border-t border-slate-200 pt-5 text-left text-sm">
               <div><dt className="text-slate-500">Iglesia</dt><dd className="font-semibold">{credential.ministerio.iglesia.nombre}</dd></div>
               <div><dt className="text-slate-500">Zona</dt><dd className="font-semibold">{credential.ministerio.iglesia.zona.nombre}</dd></div>
+              <div className="col-span-2 sm:col-span-1"><dt className="text-slate-500">Código de ministerio</dt><dd className="break-all font-mono font-semibold">{credential.ministerio.codigo || "—"}</dd></div>
               <div className="col-span-2 sm:col-span-1"><dt className="text-slate-500">N.º de credencial</dt><dd className="break-all font-mono font-semibold">{credential.numero_credencial}</dd></div>
               <div><dt className="text-slate-500">Válida hasta</dt><dd className="font-semibold">{credentialExpiry(credential.fecha_expedicion)}</dd></div>
             </dl>

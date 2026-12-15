@@ -4,7 +4,9 @@ import { useEffect, useState, useCallback, useMemo } from "react";
 import { useRouter, useParams } from "next/navigation";
 import dynamic from "next/dynamic";
 import Image from "next/image";
+import { Paperclip } from "lucide-react";
 import LoaderPersonalizado from "../../../../components/LoaderPersonalizado";
+import CredentialAttachmentsModal from "../../../../components/CredentialAttachmentsModal";
 import Toast, { useToast } from "../../../../components/Toast";
 import type { CredentialArtworkData } from "@/lib/credentialArtwork";
 import { generateCredentialPdf } from "@/lib/credentialPdf";
@@ -44,6 +46,7 @@ type SolicitudDetail = {
   fecha: string;
   estado: string;
   notas: string | null;
+  adjuntos: { id: number }[];
   items: SolicitudItem[];
 };
 
@@ -56,6 +59,7 @@ function getCredentialData(item: SolicitudItem): CredentialArtworkData {
     nie: ministerio.nie,
     has_imagen: ministerio.has_imagen,
     ministerio_id: ministerio.id,
+    codigo_ministerio: ministerio.codigo,
     numero_credencial,
     token_verificacion,
     fecha_expedicion,
@@ -70,6 +74,7 @@ export default function SolicitudDetalle() {
   const [solicitud, setSolicitud] = useState<SolicitudDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [previewItem, setPreviewItem] = useState<SolicitudItem | null>(null);
+  const [showAttachments, setShowAttachments] = useState(false);
   const [expediting, setExpediting] = useState<number | null>(null);
   const { toast, showSuccess, showError, hideToast } = useToast();
   const previewData = useMemo(() => previewItem && getCredentialData(previewItem), [previewItem]);
@@ -196,6 +201,9 @@ export default function SolicitudDetalle() {
                 {totalExpedidos}/{solicitud.items.length} expedidas
               </span>
             </div>
+            <button type="button" onClick={() => setShowAttachments(true)} className="btn-primary bg-blue-600 text-white hover:bg-blue-700 shadow-md text-sm sm:ml-auto">
+              <Paperclip className="h-4 w-4" aria-hidden="true" /> Adjuntos ({solicitud.adjuntos.length})
+            </button>
           </div>
 
           {/* Progress bar */}
@@ -324,6 +332,8 @@ export default function SolicitudDetalle() {
         </div>
       </div>
 
+      {showAttachments && <CredentialAttachmentsModal solicitudId={solicitud.id} adjuntos={solicitud.adjuntos} onClose={() => setShowAttachments(false)} />}
+
       {/* 3D Preview Modal */}
       {previewItem && previewData && (
         <div
@@ -337,7 +347,7 @@ export default function SolicitudDetalle() {
             <div className="flex items-center justify-between px-2">
               <h3 className="text-white font-bold text-lg">
                 {getDisplayName(previewItem.ministerio)}
-                <span className="ml-2 text-xs font-mono text-white/60">{previewItem.numero_credencial}</span>
+                {previewItem.ministerio.codigo && <span className="ml-2 text-xs font-mono text-white/60">{previewItem.ministerio.codigo}</span>}
               </h3>
               <button
                 type="button"

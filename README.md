@@ -49,6 +49,13 @@ Abre [http://localhost:3000](http://localhost:3000) para ver la app en acción.
    por `https://filadelfiaconecta.com`, no por `:3000`. Las solicitudes HTTP se
    redirigen a HTTPS, excepto la ruta ACME para renovar certificados.
 
+   Para los comprobantes de solicitudes de credenciales, configura Nginx con
+   `client_max_body_size 13m;` en el servidor HTTPS (o en la ubicación que envía
+   `/api/solicitudes-credencial` a la aplicación). Si MariaDB se ejecuta fuera de
+   Compose, configura `max_allowed_packet` al menos en `32M`. Cada solicitud admite
+   hasta 5 ministerios y 5 imágenes JPG, PNG o WebP: 8 MiB por imagen y 12 MiB en total. Se guardan
+   en la base de datos y solo pueden verlos usuarios con permiso de expedir.
+
 ### Verificación pública de credenciales
 
 El QR utiliza `https://filadelfiaconecta.com/verify/<token>` con un token aleatorio

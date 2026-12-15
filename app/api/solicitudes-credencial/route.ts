@@ -7,6 +7,82 @@ import {
   requireCredencialesPermission,
 } from "@/lib/credencialesPermissions";
 import { registrarAuditoria } from "@/lib/auditoria";
+import { attachmentImageType, MAX_ATTACHMENT_BYTES, MAX_ATTACHMENTS, MAX_ATTACHMENTS_TOTAL_BYTES, MAX_CREDENTIAL_REQUEST_BYTES, MAX_MINISTERIOS_PER_SOLICITUD } from "@/lib/credentialAttachments";
+
+class SolicitudInputError extends Error {
+  constructor(message: string, readonly status = 400) { super(message); }
+}
+
+async function readLimitedBody(req: Request) {
+  const length = Number(req.headers.get("content-length"));
+  if (length > MAX_CREDENTIAL_REQUEST_BYTES) throw new SolicitudInputError("Los adjuntos superan el límite de la solicitud", 413);
+  const reader = req.body?.getReader();
+  if (!reader) throw new SolicitudInputError("Faltan los datos de la solicitud");
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  try {
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      if (size > MAX_CREDENTIAL_REQUEST_BYTES) {
+        await reader.cancel();
+        throw new SolicitudInputError("Los adjuntos superan el límite de la solicitud", 413);
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  return Buffer.concat(chunks, size);
+}
+
+async function parseSolicitud(req: Request) {
+  const contentType = req.headers.get("content-type") || "";
+  const body = await readLimitedBody(req);
+  let ministerio_ids: unknown;
+  let notas: unknown;
+  let files: File[] = [];
+  try {
+    if (contentType.startsWith("multipart/form-data;")) {
+      const form = await new Request(req.url, { method: "POST", headers: { "content-type": contentType }, body }).formData();
+      const ids = form.get("ministerio_ids");
+      ministerio_ids = typeof ids === "string" ? JSON.parse(ids) : null;
+      notas = form.get("notas");
+      const entries = form.getAll("adjuntos");
+      if (entries.some((entry) => typeof entry === "string")) throw new Error("Invalid attachment");
+      files = entries as File[];
+    } else if (contentType.startsWith("application/json")) {
+      const json = JSON.parse(body.toString("utf8"));
+      ministerio_ids = json?.ministerio_ids;
+      notas = json?.notas;
+    } else {
+      throw new SolicitudInputError("Formato de solicitud no admitido", 415);
+    }
+  } catch (error) {
+    if (error instanceof SolicitudInputError) throw error;
+    throw new SolicitudInputError("Los datos de la solicitud no son válidos");
+  }
+
+  if (!Array.isArray(ministerio_ids) || ministerio_ids.length === 0 ||
+      ministerio_ids.some((id) => !Number.isSafeInteger(id) || id < 1) ||
+      new Set(ministerio_ids).size !== ministerio_ids.length) {
+    throw new SolicitudInputError("Debe seleccionar ministerios válidos, sin duplicados");
+  }
+  if (ministerio_ids.length > MAX_MINISTERIOS_PER_SOLICITUD) throw new SolicitudInputError(`Se permiten hasta ${MAX_MINISTERIOS_PER_SOLICITUD} ministerios por solicitud`);
+  if (notas != null && (typeof notas !== "string" || notas.length > 500)) throw new SolicitudInputError("Las notas no son válidas");
+  if (files.length > MAX_ATTACHMENTS) throw new SolicitudInputError(`Se permiten hasta ${MAX_ATTACHMENTS} adjuntos`);
+  if (files.some((file) => !file.size || file.size > MAX_ATTACHMENT_BYTES)) throw new SolicitudInputError("Cada imagen debe tener contenido y no superar 8 MB");
+  if (files.reduce((total, file) => total + file.size, 0) > MAX_ATTACHMENTS_TOTAL_BYTES) throw new SolicitudInputError("Los adjuntos no pueden superar 12 MB en total");
+
+  const adjuntos = await Promise.all(files.map(async (file) => {
+    const contenido = Buffer.from(await file.arrayBuffer());
+    const tipo = attachmentImageType(contenido);
+    if (!tipo) throw new SolicitudInputError("Solo se admiten imágenes JPG, PNG o WebP válidas");
+    return { tipo, contenido };
+  }));
+  return { ministerio_ids: ministerio_ids as number[], notas: notas as string | null | undefined, adjuntos };
+}
 
 // GET: Obtener todas las solicitudes con conteo de items
 export async function GET(req: Request) {
@@ -71,15 +147,7 @@ export async function POST(req: Request) {
     const access = await getCredencialesAccess(req, "solicitar");
     if ("denied" in access) return access.denied;
 
-    const body = await req.json();
-    const { ministerio_ids, notas } = body;
-
-    if (!ministerio_ids || !Array.isArray(ministerio_ids) || ministerio_ids.length === 0) {
-      return NextResponse.json(
-        { ok: false, error: "Debe seleccionar al menos un ministerio" },
-        { status: 400 }
-      );
-    }
+    const { ministerio_ids, notas, adjuntos } = await parseSolicitud(req);
 
     // Aplicar los mismos criterios que en el listado de solicitud.
     const ministerios = await prisma.ministerio.findMany({
@@ -100,6 +168,7 @@ export async function POST(req: Request) {
     const solicitud = await prisma.solicitudCredencial.create({
       data: {
         notas: notas || null,
+        adjuntos: { create: adjuntos },
         items: {
           create: ministerio_ids.map((id: number) => ({
             ministerio_id: Number(id),
@@ -116,12 +185,13 @@ export async function POST(req: Request) {
       entidad: "Solicitud de credenciales",
       entidadId: solicitud.id,
       resumen: `Creó una solicitud de credenciales con ${ministerio_ids.length} persona(s)`,
-      campos: ["ministerio_ids", "notas"],
-      detalles: { cantidad_personas: ministerio_ids.length },
+      campos: ["ministerio_ids", "notas", "adjuntos"],
+      detalles: { cantidad_personas: ministerio_ids.length, cantidad_adjuntos: adjuntos.length },
     });
 
     return NextResponse.json({ ok: true, data: solicitud }, { status: 201 });
   } catch (error) {
+    if (error instanceof SolicitudInputError) return NextResponse.json({ ok: false, error: error.message }, { status: error.status });
     console.error("[POST /api/solicitudes-credencial] Error:", error);
     return NextResponse.json(
       { ok: false, error: "Error al crear solicitud" },

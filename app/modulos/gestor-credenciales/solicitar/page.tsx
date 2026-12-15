@@ -1,13 +1,15 @@
 "use client";
 
-import { useEffect, useState, useCallback, useMemo } from "react";
+import { useEffect, useState, useCallback, useMemo, useRef, type ChangeEvent } from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
+import { Camera, ImagePlus, X } from "lucide-react";
 import LoaderPersonalizado from "../../../components/LoaderPersonalizado";
 import Toast, { useToast } from "../../../components/Toast";
 import Combobox from "../../../components/ui/Combobox";
 import { ministerioMatchesSearch } from "@/lib/search";
 import { useCredencialesPermissions } from "@/app/hooks/useCredencialesPermissions";
+import { ATTACHMENT_ACCEPT, MAX_ATTACHMENTS, MAX_ATTACHMENT_BYTES, MAX_ATTACHMENTS_TOTAL_BYTES, MAX_MINISTERIOS_PER_SOLICITUD } from "@/lib/credentialAttachments";
 
 type MinisterioBuscar = {
   id: number;
@@ -34,30 +36,34 @@ export default function SolicitarCredenciales() {
   const [iglesiaId, setIglesiaId] = useState("");
   const [seleccionados, setSeleccionados] = useState<Set<number>>(new Set());
   const [creando, setCreando] = useState(false);
+  const [adjuntos, setAdjuntos] = useState<{ file: File; url: string }[]>([]);
+  const cameraInput = useRef<HTMLInputElement>(null);
+  const imageInput = useRef<HTMLInputElement>(null);
+  const objectUrls = useRef(new Set<string>());
   const { toast, showSuccess, showError, hideToast } = useToast();
+
+  useEffect(() => {
+    const urls = objectUrls.current;
+    return () => { for (const url of urls) URL.revokeObjectURL(url); urls.clear(); };
+  }, []);
 
   useEffect(() => {
     if (ready && !canRequest) router.replace("/modulos/gestor-credenciales");
   }, [ready, canRequest, router]);
 
-  const fetchMinisterios = useCallback(async () => {
-    setLoading(true);
-    setErrorCarga(false);
-    try {
-      const res = await fetch("/api/ministerios/buscar");
-      const json = await res.json();
-      if (!res.ok || !json.ok) {
+  const fetchMinisterios = useCallback(() => {
+    return fetch("/api/ministerios/buscar")
+      .then(async (res) => {
+        const json = await res.json();
+        if (!res.ok || !json.ok) throw new Error("No se pudieron cargar los ministerios");
+        setMinisterios(json.data);
+        setIglesias(json.iglesias);
+      })
+      .catch((err) => {
+        console.error("Error fetching ministerios:", err);
         setErrorCarga(true);
-        return;
-      }
-      setMinisterios(json.data);
-      setIglesias(json.iglesias);
-    } catch (err) {
-      console.error("Error fetching ministerios:", err);
-      setErrorCarga(true);
-    } finally {
-      setLoading(false);
-    }
+      })
+      .finally(() => setLoading(false));
   }, []);
 
   useEffect(() => {
@@ -69,6 +75,10 @@ export default function SolicitarCredenciales() {
   )), [ministerios, iglesiaId, busqueda]);
 
   const toggleSeleccion = (id: number) => {
+    if (!seleccionados.has(id) && seleccionados.size >= MAX_MINISTERIOS_PER_SOLICITUD) {
+      showError(`Se permiten hasta ${MAX_MINISTERIOS_PER_SOLICITUD} ministerios por solicitud`);
+      return;
+    }
     setSeleccionados((prev) => {
       const next = new Set(prev);
       if (next.has(id)) {
@@ -81,11 +91,42 @@ export default function SolicitarCredenciales() {
   };
 
   const selectAll = () => {
-    setSeleccionados(new Set(filtrados.map((m) => m.id)));
+    setSeleccionados(new Set(filtrados.slice(0, MAX_MINISTERIOS_PER_SOLICITUD).map((m) => m.id)));
+    if (filtrados.length > MAX_MINISTERIOS_PER_SOLICITUD) showError(`Se han seleccionado los primeros ${MAX_MINISTERIOS_PER_SOLICITUD} ministerios; ese es el máximo por solicitud`);
   };
 
   const clearSelection = () => {
     setSeleccionados(new Set());
+  };
+
+  const agregarAdjuntos = (event: ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(event.target.files || []);
+    event.target.value = "";
+    if (!files.length) return;
+    if (adjuntos.length + files.length > MAX_ATTACHMENTS) {
+      showError(`Se permiten hasta ${MAX_ATTACHMENTS} adjuntos`);
+      return;
+    }
+    if (files.some((file) => !file.size || file.size > MAX_ATTACHMENT_BYTES || (file.type && !ATTACHMENT_ACCEPT.split(",").includes(file.type)))) {
+      showError("Cada imagen debe ser JPG, PNG o WebP y no superar 8 MB");
+      return;
+    }
+    if ([...adjuntos.map(({ file }) => file), ...files].reduce((sum, file) => sum + file.size, 0) > MAX_ATTACHMENTS_TOTAL_BYTES) {
+      showError("Los adjuntos no pueden superar 12 MB en total");
+      return;
+    }
+    const nuevos = files.map((file) => {
+      const url = URL.createObjectURL(file);
+      objectUrls.current.add(url);
+      return { file, url };
+    });
+    setAdjuntos((prev) => [...prev, ...nuevos]);
+  };
+
+  const quitarAdjunto = (url: string) => {
+    URL.revokeObjectURL(url);
+    objectUrls.current.delete(url);
+    setAdjuntos((prev) => prev.filter((adjunto) => adjunto.url !== url));
   };
 
   const handleCrearSolicitud = async () => {
@@ -96,22 +137,22 @@ export default function SolicitarCredenciales() {
 
     setCreando(true);
     try {
+      const form = new FormData();
+      form.append("ministerio_ids", JSON.stringify(Array.from(seleccionados)));
+      for (const { file } of adjuntos) form.append("adjuntos", file);
       const res = await fetch("/api/solicitudes-credencial", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          ministerio_ids: Array.from(seleccionados),
-        }),
+        body: form,
       });
 
-      const json = await res.json();
-      if (json.ok) {
+      const json = await res.json().catch(() => null);
+      if (res.ok && json?.ok) {
         showSuccess(`Solicitud creada con ${seleccionados.size} ministerio(s)`);
         setTimeout(() => {
           router.push("/modulos/gestor-credenciales");
         }, 1500);
       } else {
-        showError(json.error || "Error al crear solicitud");
+        showError(json?.error || (res.status === 413 ? "Los adjuntos superan el tamaño permitido por el servidor" : "Error al crear solicitud"));
       }
     } catch (err) {
       console.error("Error creating solicitud:", err);
@@ -180,10 +221,11 @@ export default function SolicitarCredenciales() {
             <div className="flex flex-row items-center gap-2 w-full sm:w-auto">
               <button
                 type="button"
-                className="btn-primary bg-blue-600 text-white hover:bg-blue-700 shadow-md text-xs sm:text-sm flex-1 sm:flex-initial"
+                className="btn-primary bg-blue-600 text-white hover:bg-blue-700 shadow-md text-xs sm:text-sm flex-1 sm:flex-initial disabled:opacity-50"
                 onClick={selectAll}
+                disabled={loading || errorCarga || filtrados.length === 0}
               >
-                Todos
+                Todos (máx. 5)
               </button>
               <button
                 type="button"
@@ -195,11 +237,33 @@ export default function SolicitarCredenciales() {
             </div>
           </div>
 
+          <section className="mt-4 border-t border-slate-200 pt-3" aria-labelledby="adjuntos-titulo">
+            <h3 id="adjuntos-titulo" className="text-sm font-semibold text-slate-800">Comprobantes de pago (opcional)</h3>
+            <p className="mt-1 text-xs text-slate-500">Hasta 5 imágenes JPG, PNG o WebP; 8 MB por imagen y 12 MB en total.</p>
+            <input ref={cameraInput} type="file" accept={ATTACHMENT_ACCEPT} capture="environment" onChange={agregarAdjuntos} className="hidden" />
+            <input ref={imageInput} type="file" accept={ATTACHMENT_ACCEPT} multiple onChange={agregarAdjuntos} className="hidden" />
+            <div className="mt-2 flex flex-wrap gap-2">
+              <button type="button" onClick={() => cameraInput.current?.click()} disabled={creando} className="btn-primary bg-blue-600 text-white hover:bg-blue-700 text-xs disabled:opacity-50"><Camera className="h-4 w-4" aria-hidden="true" /> Hacer foto</button>
+              <button type="button" onClick={() => imageInput.current?.click()} disabled={creando} className="btn-primary bg-slate-700 text-white hover:bg-slate-800 text-xs disabled:opacity-50"><ImagePlus className="h-4 w-4" aria-hidden="true" /> Elegir imágenes</button>
+            </div>
+            {adjuntos.length > 0 && (
+              <ul className="mt-3 flex flex-wrap gap-3" aria-label="Imágenes seleccionadas">
+                {adjuntos.map(({ url }, index) => (
+                  <li key={url} className="relative">
+                    {/* eslint-disable-next-line @next/next/no-img-element -- local preview, never uploaded until submission */}
+                    <img src={url} alt={`Comprobante ${index + 1}`} className="h-20 w-20 rounded-lg border border-slate-300 object-cover" />
+                    <button type="button" onClick={() => quitarAdjunto(url)} disabled={creando} aria-label={`Quitar comprobante ${index + 1}`} className="absolute -right-2 -top-2 rounded-full bg-slate-800 p-1 text-white disabled:opacity-50"><X className="h-4 w-4" aria-hidden="true" /></button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+
           {/* Selection counter & submit */}
           {seleccionados.size > 0 && (
             <div className="mt-3 flex items-center justify-between">
               <span className="text-sm font-semibold text-blue-700">
-                {seleccionados.size} ministerio(s) seleccionado(s)
+                {seleccionados.size}/{MAX_MINISTERIOS_PER_SOLICITUD} ministerio(s) seleccionado(s)
               </span>
               <button
                 type="button"
@@ -236,7 +300,7 @@ export default function SolicitarCredenciales() {
             <LoaderPersonalizado>Cargando ministerios...</LoaderPersonalizado>
           ) : errorCarga ? (
             <div role="alert" className="text-center text-white/60 py-12 text-sm">
-              No se pudieron cargar los ministerios. <button type="button" onClick={fetchMinisterios} className="text-white underline">Reintentar</button>
+              No se pudieron cargar los ministerios. <button type="button" onClick={() => { setLoading(true); setErrorCarga(false); void fetchMinisterios(); }} className="text-white underline">Reintentar</button>
             </div>
           ) : filtrados.length === 0 ? (
             <div className="text-center text-white/60 py-12 text-sm">
