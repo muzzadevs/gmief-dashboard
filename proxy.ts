@@ -1,11 +1,13 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
+import jwt from "jsonwebtoken";
 
 const COOKIE_NAME = "fc_auth_token";
 
 /** Rutas que NO requieren autenticación */
 const PUBLIC_PATHS = [
   "/",
+  "/privacidad",
   "/api/auth/login",
   "/api/auth/logout",
   "/api/login-fotos",
@@ -35,25 +37,18 @@ function isPublicRoute(pathname: string): boolean {
   return false;
 }
 
-/**
- * Decodifica un JWT SIN verificar firma (la verificación completa
- * se hace en las API routes con la lib de Node).
- * Solo comprobamos que existe y no ha expirado para decidir
- * si redirigir al login — es suficiente para middleware Edge.
- */
 function isTokenNotExpired(token: string): boolean {
   try {
-    const parts = token.split(".");
-    if (parts.length !== 3) return false;
-    const payload = JSON.parse(atob(parts[1]));
-    if (!payload.exp) return false;
-    return payload.exp * 1000 > Date.now();
+    const secret = process.env.JWT_SECRET;
+    if (!secret) return false;
+    jwt.verify(token, secret);
+    return true;
   } catch {
     return false;
   }
 }
 
-export function middleware(request: NextRequest) {
+export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
   // Rutas públicas → dejar pasar

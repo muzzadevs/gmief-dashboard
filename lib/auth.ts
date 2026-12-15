@@ -10,9 +10,7 @@ import { prisma } from "@/lib/prisma";
 // ── Constantes ──
 
 export const DEFAULT_PASSWORD = "filadelfiaconecta";
-export const SUPERADMIN_USERNAME = "admin";
-export const SUPERADMIN_PASSWORD = "KaleDorKayikoVizarraga";
-export const JWT_EXPIRATION = "7d";
+export const JWT_EXPIRATION = "2d";
 export const COOKIE_NAME = "fc_auth_token";
 export const COOKIE_MAX_AGE = 60 * 60 * 24 * 7; // 7 días en segundos
 const BCRYPT_ROUNDS = 10;
@@ -56,7 +54,14 @@ export function verifyToken(token: string): JwtPayload | null {
 // ── Super admin check ──
 
 export function isSuperAdminCredentials(username: string, password: string): boolean {
-  return username === SUPERADMIN_USERNAME && password === SUPERADMIN_PASSWORD;
+  const configuredUsername = process.env.SUPERADMIN_USERNAME?.trim();
+  const configuredPassword = process.env.SUPERADMIN_PASSWORD;
+  return Boolean(
+    configuredUsername &&
+    configuredPassword &&
+    username === configuredUsername &&
+    password === configuredPassword
+  );
 }
 
 // ── Resolver permisos de un ministerio ──
@@ -203,5 +208,8 @@ export function buildAuthCookie(token: string): string {
 }
 
 export function buildClearAuthCookie(): string {
-  return `${COOKIE_NAME}=; Path=/; Max-Age=0; SameSite=Lax; HttpOnly`;
+  const isProduction = process.env.NODE_ENV === "production";
+  const parts = [`${COOKIE_NAME}=`, "Path=/", "Max-Age=0", "SameSite=Lax", "HttpOnly"];
+  if (isProduction) parts.push("Secure");
+  return parts.join("; ");
 }

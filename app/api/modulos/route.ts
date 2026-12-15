@@ -19,7 +19,6 @@ export async function GET() {
         ok: false,
         error: "DB_ERROR",
         message: "Error al obtener módulos",
-        details: error instanceof Error ? error.message : String(error),
       },
       { status: 500 }
     );

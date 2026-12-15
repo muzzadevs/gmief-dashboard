@@ -59,7 +59,6 @@ export async function GET(req: NextRequest) {
         ok: false,
         error: "DB_ERROR",
         message: "Error al obtener estadísticas de iglesias",
-        details: error instanceof Error ? error.message : String(error),
       },
       { status: 500 }
     );

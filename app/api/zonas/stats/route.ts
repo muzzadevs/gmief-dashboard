@@ -52,7 +52,6 @@ export async function GET() {
         ok: false,
         error: "DB_ERROR",
         message: "Error al obtener estadísticas de zonas",
-        details: error instanceof Error ? error.message : String(error),
       },
       { status: 500 }
     );

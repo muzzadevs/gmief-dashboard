@@ -18,14 +18,12 @@ export default function Home() {
   const [showPass, setShowPass] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [showChangePass, setShowChangePass] = useState(false);
-  const [pendingToken, setPendingToken] = useState("");
 
   // Si ya tiene sesión válida, redirigir al dashboard
   useEffect(() => {
-    const hasSession = restoreSession();
-    if (hasSession) {
-      router.replace("/dashboard");
-    }
+    void restoreSession().then((hasSession) => {
+      if (hasSession) router.replace("/dashboard");
+    });
   }, [restoreSession, router]);
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
@@ -49,8 +47,6 @@ export default function Home() {
       }
 
       if (data.mustChangePassword) {
-        // Guardar token temporalmente y mostrar modal
-        setPendingToken(data.token);
         storeLogin(data.token, data.user);
         setShowChangePass(true);
         setIsLoading(false);
@@ -247,7 +243,6 @@ export default function Home() {
       {/* Modal de cambio de contraseña obligatorio */}
       <ModalCambiarPassword
         open={showChangePass}
-        token={pendingToken}
         onSuccess={handlePasswordChanged}
       />
     </main>

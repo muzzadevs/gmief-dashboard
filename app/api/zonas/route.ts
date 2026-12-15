@@ -19,7 +19,6 @@ export async function GET() {
         ok: false,
         error: "DB_ERROR",
         message: "Error al obtener zonas",
-        details: error instanceof Error ? error.message : String(error),
       },
       { status: 500 }
     );
@@ -136,7 +135,6 @@ export async function POST(request: Request) {
         ok: false,
         error: "DB_ERROR",
         message: "Error al crear zona",
-        details: error instanceof Error ? error.message : String(error),
       },
       { status: 500 }
     );
@@ -395,7 +393,6 @@ export async function PUT(request: Request) {
         ok: false,
         error: "DB_ERROR",
         message: "Error al actualizar zonas",
-        details: error instanceof Error ? error.message : String(error),
       },
       { status: 500 }
     );
@@ -476,7 +473,6 @@ export async function DELETE(request: Request) {
         ok: false,
         error: "DB_ERROR",
         message: "Error al eliminar zona",
-        details: error instanceof Error ? error.message : String(error),
       },
       { status: 500 }
     );

@@ -5,11 +5,10 @@ import { FaEye, FaEyeSlash } from "react-icons/fa";
 
 interface ModalCambiarPasswordProps {
   open: boolean;
-  token: string;
   onSuccess: (token: string, user: unknown) => void;
 }
 
-export default function ModalCambiarPassword({ open, token, onSuccess }: ModalCambiarPasswordProps) {
+export default function ModalCambiarPassword({ open, onSuccess }: ModalCambiarPasswordProps) {
   const [newPass, setNewPass] = useState("");
   const [confirmPass, setConfirmPass] = useState("");
   const [showNew, setShowNew] = useState(false);
@@ -43,7 +42,7 @@ export default function ModalCambiarPassword({ open, token, onSuccess }: ModalCa
     try {
       const res = await fetch("/api/auth/change-password", {
         method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ newPassword: newPass }),
       });
       const data = await res.json();

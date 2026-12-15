@@ -11,8 +11,60 @@ import {
 } from "@/lib/auth";
 import type { LoginResponse, UserInfo } from "@/types/auth";
 
+const LOGIN_WINDOW_MS = 15 * 60 * 1000;
+const LOGIN_MAX_FAILURES = 50;
+const LOGIN_BLOCK_MS = 30 * 60 * 1000;
+
+type LoginAttempt = { failures: number; windowStartedAt: number; blockedUntil: number };
+const loginAttempts = new Map<string, LoginAttempt>();
+
+function loginKey(req: Request): string {
+  const forwarded = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
+  return forwarded || req.headers.get("x-real-ip") || "unknown";
+}
+
+function isLoginBlocked(key: string): boolean {
+  const now = Date.now();
+  const attempt = loginAttempts.get(key);
+  if (!attempt) return false;
+  if (attempt.blockedUntil > now) return true;
+  if (now - attempt.windowStartedAt >= LOGIN_WINDOW_MS) {
+    loginAttempts.delete(key);
+  }
+  return false;
+}
+
+function registerLoginFailure(key: string): void {
+  const now = Date.now();
+  const attempt = loginAttempts.get(key);
+  if (!attempt || now - attempt.windowStartedAt >= LOGIN_WINDOW_MS) {
+    loginAttempts.set(key, { failures: 1, windowStartedAt: now, blockedUntil: 0 });
+    return;
+  }
+  attempt.failures += 1;
+  if (attempt.failures >= LOGIN_MAX_FAILURES) {
+    attempt.blockedUntil = now + LOGIN_BLOCK_MS;
+  }
+}
+
+function clearLoginFailures(key: string): void {
+  loginAttempts.delete(key);
+}
+
 export async function POST(req: Request) {
   try {
+    const attemptKey = loginKey(req);
+    if (isLoginBlocked(attemptKey)) {
+      console.warn("[POST /api/auth/login] Login temporalmente bloqueado", {
+        ip: attemptKey,
+        reason: "too_many_failed_attempts",
+      });
+      return NextResponse.json<LoginResponse>(
+        { ok: false, error: "Demasiados intentos fallidos. Inténtelo de nuevo más tarde." },
+        { status: 429 }
+      );
+    }
+
     const { username, password } = await req.json();
 
     if (!username || !password) {
@@ -26,6 +78,7 @@ export async function POST(req: Request) {
 
     // ── 1. Comprobar admin maestro ──
     if (isSuperAdminCredentials(usernameNorm, password)) {
+      clearLoginFailures(attemptKey);
       const token = generateToken({
         ministerioId: null,
         username: usernameNorm,
@@ -83,6 +136,7 @@ export async function POST(req: Request) {
     });
 
     if (!ministerio) {
+      registerLoginFailure(attemptKey);
       return NextResponse.json<LoginResponse>(
         { ok: false, error: "Credenciales incorrectas" },
         { status: 401 }
@@ -90,6 +144,7 @@ export async function POST(req: Request) {
     }
 
     if (!ministerio.activo) {
+      registerLoginFailure(attemptKey);
       return NextResponse.json<LoginResponse>(
         { ok: false, error: "Esta cuenta está desactivada" },
         { status: 403 }
@@ -117,6 +172,7 @@ export async function POST(req: Request) {
     }
 
     if (!passwordValid) {
+      registerLoginFailure(attemptKey);
       return NextResponse.json<LoginResponse>(
         { ok: false, error: "Credenciales incorrectas" },
         { status: 401 }
@@ -124,6 +180,7 @@ export async function POST(req: Request) {
     }
 
     // ── 4. Resolver permisos ──
+    clearLoginFailures(attemptKey);
     const permisos = await resolverPermisos(ministerio.id);
 
     // ── 5. Generar token ──

@@ -139,7 +139,6 @@ export async function GET(
         ok: false,
         error: "DB_ERROR",
         message: "Error al obtener datos",
-        details: error instanceof Error ? error.message : String(error),
       },
       { status: 500 }
     );
@@ -315,7 +314,6 @@ export async function PUT(
         ok: false,
         error: "DB_ERROR",
         message: "Error al actualizar registro",
-        details: error instanceof Error ? error.message : String(error),
       },
       { status: 500 }
     );
@@ -455,7 +453,6 @@ export async function POST(
         ok: false,
         error: "DB_ERROR",
         message: "Error al crear registro",
-        details: error instanceof Error ? error.message : String(error),
       },
       { status: 500 }
     );
@@ -573,7 +570,6 @@ export async function DELETE(
         ok: false,
         error: "DB_ERROR",
         message: "Error al eliminar registro",
-        details: errorMessage,
       },
       { status: 500 }
     );
