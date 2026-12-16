@@ -2,7 +2,7 @@ services:
   db:
     image: mariadb:11.4
     restart: unless-stopped
-    command: ["mariadbd", "--port=${MARIADB_PORT:-3307}", "--max-allowed-packet=32M"]
+    command: ["mariadbd", "--port=${MARIADB_PORT:-3307}", "--max-allowed-packet=67108864"]
     environment:
       MARIADB_DATABASE: ${MARIADB_DATABASE:-gmief}
       MARIADB_USER: ${MARIADB_USER:-gmief_app}
