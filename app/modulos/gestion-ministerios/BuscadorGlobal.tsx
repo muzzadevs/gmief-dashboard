@@ -8,9 +8,9 @@ import {
   LoaderCircle,
   MapPin,
   Search,
-  UserRound,
   X,
 } from "lucide-react";
+import PersonSearchAvatar from "@/app/components/PersonSearchAvatar";
 import { useZonasStore } from "@/store/zonasStore";
 import { useAuthStore } from "@/store/authStore";
 import { useGestionMinisteriosPermissions } from "@/app/hooks/useGestionMinisteriosPermissions";
@@ -18,6 +18,7 @@ import { useGestionMinisteriosPermissions } from "@/app/hooks/useGestionMinister
 type ResultadoPersona = {
   tipo: "persona";
   id: number;
+  hasImagen: boolean;
   subtipo: string;
   nombre: string;
   alias: string | null;
@@ -216,7 +217,7 @@ export default function BuscadorGlobal() {
       <button
         type="button"
         onClick={() => setAbierto(true)}
-        className="group fixed bottom-5 right-5 z-dropdown flex h-14 w-14 items-center justify-center rounded-full border border-white/80 bg-violet-600 text-white shadow-[0_8px_28px_rgba(79,70,229,0.5)] hover:bg-violet-700 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-violet-300 sm:bottom-7 sm:right-7 sm:h-16 sm:w-16"
+        className="group fixed bottom-5 right-5 z-dropdown flex h-14 w-14 cursor-pointer items-center justify-center rounded-full border border-white/80 bg-violet-600 text-white shadow-[0_8px_28px_rgba(79,70,229,0.5)] hover:bg-violet-700 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-violet-300 sm:bottom-7 sm:right-7 sm:h-16 sm:w-16"
         aria-label="Abrir superbuscador de Gestión de Ministerios"
         title="Buscar en todo Gestión de Ministerios"
       >
@@ -246,7 +247,7 @@ export default function BuscadorGlobal() {
               <button
                 type="button"
                 onClick={() => setAbierto(false)}
-                className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-800"
+                className="cursor-pointer rounded-lg p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-800"
                 aria-label="Cerrar buscador"
               >
                 <X className="h-5 w-5" />
@@ -274,7 +275,7 @@ export default function BuscadorGlobal() {
                   type="button"
                   onClick={() => setTipo(filtro.valor)}
                   aria-pressed={tipo === filtro.valor}
-                  className={`rounded-full px-3 py-1.5 text-xs font-semibold transition-colors ${
+                  className={`cursor-pointer rounded-full px-3 py-1.5 text-xs font-semibold transition-colors ${
                     tipo === filtro.valor
                       ? "bg-indigo-600 text-white"
                       : "bg-slate-100 text-slate-600 hover:bg-slate-200"
@@ -306,9 +307,9 @@ export default function BuscadorGlobal() {
                       <button
                         type="button"
                         onClick={() => abrirPersona(resultado)}
-                        className="flex w-full items-start gap-3 p-3 text-left hover:bg-indigo-50/60"
+                        className="flex w-full cursor-pointer items-start gap-3 p-3 text-left hover:bg-indigo-50/60"
                       >
-                        <UserRound className="mt-0.5 h-5 w-5 shrink-0 text-indigo-600" />
+                        <PersonSearchAvatar key={resultado.id} id={resultado.id} hasImage={resultado.hasImagen} />
                         <span className="min-w-0 flex-1">
                           <span className="flex flex-wrap items-center gap-2">
                             <span className="font-semibold text-slate-800">{resultado.nombre}</span>
@@ -334,7 +335,7 @@ export default function BuscadorGlobal() {
                       <button
                         type="button"
                         onClick={() => abrirIglesia(resultado)}
-                        className="flex w-full items-start gap-3 p-3 text-left hover:bg-indigo-50/60"
+                        className="flex w-full cursor-pointer items-start gap-3 p-3 text-left hover:bg-indigo-50/60"
                       >
                         <Church className="mt-0.5 h-5 w-5 shrink-0 text-blue-600" />
                         <span className="min-w-0 flex-1">
@@ -351,7 +352,7 @@ export default function BuscadorGlobal() {
                       <button
                         type="button"
                         onClick={() => abrirCargo(resultado)}
-                        className="flex w-full items-start gap-3 p-3 text-left hover:bg-indigo-50/60"
+                        className="flex w-full cursor-pointer items-start gap-3 p-3 text-left hover:bg-indigo-50/60"
                       >
                         <BriefcaseBusiness className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" />
                         <span className="min-w-0 flex-1">

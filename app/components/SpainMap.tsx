@@ -27,6 +27,7 @@ type MinisterioMapa = {
   alias: string | null;
   tipo: string;
   codigo: string | null;
+  hasImagen: boolean;
   iglesia_id: number;
 };
 

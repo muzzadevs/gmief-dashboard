@@ -241,7 +241,21 @@ export async function GET(request: Request) {
       .sort((a, b) => b.puntuacion - a.puntuacion || a.nombre.localeCompare(b.nombre, "es"))
       .slice(0, 100);
 
-    return NextResponse.json({ ok: true, data: resultados });
+    const personaIds = resultados.filter((resultado) => resultado.tipo === "persona").map((persona) => persona.id);
+    const conImagen = personaIds.length > 0
+      ? await prisma.ministerio.findMany({
+          where: { id: { in: personaIds }, imagen: { not: null } },
+          select: { id: true },
+        })
+      : [];
+    const imagenIds = new Set(conImagen.map((persona) => persona.id));
+
+    return NextResponse.json({
+      ok: true,
+      data: resultados.map((resultado) => resultado.tipo === "persona"
+        ? { ...resultado, hasImagen: imagenIds.has(resultado.id) }
+        : resultado),
+    });
   } catch (error) {
     console.error("[GET /api/gestion-ministerios/buscar] Error:", error);
     return NextResponse.json(

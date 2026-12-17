@@ -15,15 +15,13 @@ export function credentialExpiry(issuedAt: Date) {
   return `${month}/${issuedAt.getUTCFullYear() + VALIDITY_YEARS}`;
 }
 
-export function publicCredentialWhere(token: string, now = new Date()) {
+export function publicCredentialWhere(token: string) {
   if (!/^[A-F0-9]{32}$/i.test(token)) return null;
 
-  // The card prints MM/YYYY, so validity extends through that entire month.
-  const earliestIssue = new Date(Date.UTC(now.getUTCFullYear() - VALIDITY_YEARS, now.getUTCMonth(), 1));
-  return {
-    token_verificacion: token.toUpperCase(),
-    expedida: true,
-    fecha_expedicion: { gte: earliestIssue, lte: now },
-    ministerio: { activo: true, tipo: "MINISTERIO" },
-  };
+  return { token_verificacion: token.toUpperCase() };
+}
+
+export function isMinisterioVerified(activo: boolean, estado: string) {
+  const normalized = estado.trim().replace(/\s+/g, " ").toLocaleLowerCase("es");
+  return activo && (normalized === "activo" || normalized === "en activo");
 }

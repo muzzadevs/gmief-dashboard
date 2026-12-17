@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { ministerioDentroDeAlcance, resolverAlcanceZona } from "@/lib/auth";
 import { requireGestionMinisteriosPermission } from "@/lib/gestionMinisteriosPermissions";
 import { registrarAuditoria } from "@/lib/auditoria";
+import { invalidateCachePrefix } from "@/lib/cache";
 
 // GET: Servir la imagen de un ministerio
 export async function GET(
@@ -94,6 +95,7 @@ export async function POST(
       where: { id: Number(id) },
       data: { imagen: buffer },
     });
+    invalidateCachePrefix("iglesias:mapa:");
 
     await registrarAuditoria(req, {
       accion: "EDITAR",
@@ -135,6 +137,7 @@ export async function DELETE(
     where: { id: Number(id) },
     data: { imagen: null },
   });
+  invalidateCachePrefix("iglesias:mapa:");
 
   await registrarAuditoria(req, {
     accion: "ELIMINAR",

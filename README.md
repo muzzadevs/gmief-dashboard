@@ -60,9 +60,12 @@ Abre [http://localhost:3000](http://localhost:3000) para ver la app en acción.
 
 El QR utiliza `https://filadelfiaconecta.com/verify/<token>` con un token aleatorio
 distinto del número impreso. Se requiere acceso público HTTPS a ese dominio y su
-ruta `/verify`. Solo se muestran datos básicos cuando la credencial está expedida,
-vigente y corresponde a un ministerio activo. Cualquiera que tenga el enlace puede
-ver esos datos; el token no sustituye la comprobación presencial de la foto.
+ruta `/verify`. Para un token reconocido se muestran datos básicos y el estado actual
+del ministerio: «ACTIVO / VERIFICADO» en verde si su estado es «Activo» o «En activo»
+y el registro no está dado de baja; en cualquier otro caso, «NO ACTIVO / NO VERIFICADO»
+en rojo. La expedición y la caducidad de la credencial no determinan el resultado.
+Cualquiera que tenga el enlace puede ver esos datos; el token no sustituye la
+comprobación presencial de la foto.
 
 La migración `20261215190000_add_credential_verification_number` asigna números y
 tokens a las solicitudes existentes. Los PDF anteriores no contienen el nuevo QR ni

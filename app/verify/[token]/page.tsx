@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import Image from "next/image";
-import { ShieldCheck, ShieldQuestion } from "lucide-react";
+import { ShieldCheck, ShieldQuestion, ShieldX } from "lucide-react";
 import { prisma } from "@/lib/prisma";
-import { CREDENTIAL_ISSUER, credentialExpiry, credentialVerificationPath, publicCredentialWhere } from "@/lib/credentialVerification";
+import { CREDENTIAL_ISSUER, credentialVerificationPath, isMinisterioVerified, publicCredentialWhere } from "@/lib/credentialVerification";
 
 export const dynamic = "force-dynamic";
 
@@ -18,26 +18,29 @@ export default async function VerifyCredential({ params }: { params: Promise<{ t
     where,
     select: {
       numero_credencial: true,
-      fecha_expedicion: true,
       ministerio: {
         select: {
           nombre: true,
           apellidos: true,
           codigo: true,
+          activo: true,
+          estado: { select: { nombre: true } },
           iglesia: { select: { nombre: true, zona: { select: { nombre: true } } } },
         },
       },
     },
   });
+  const verified = credential && isMinisterioVerified(credential.ministerio.activo, credential.ministerio.estado.nombre);
 
   return (
     <main className="grid min-h-dvh place-items-center px-4 py-10 text-slate-900">
       <article className="glass-card-solid w-full max-w-md p-6 text-center sm:p-8">
         <Image src="/TEMPLOGOIEF.png" alt={CREDENTIAL_ISSUER} width={200} height={75} className="mx-auto mb-5 h-auto" />
-        {credential?.fecha_expedicion ? (
+        {credential ? (
           <>
-            <h1 className="inline-flex items-center gap-2 rounded-full bg-emerald-100 px-3 py-1.5 text-sm font-semibold text-emerald-800">
-              <ShieldCheck aria-hidden="true" size={18} /> Credencial verificada
+            <h1 className={`inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-sm font-semibold ${verified ? "bg-emerald-100 text-emerald-800" : "bg-red-100 text-red-800"}`}>
+              {verified ? <ShieldCheck aria-hidden="true" size={18} /> : <ShieldX aria-hidden="true" size={18} />}
+              {verified ? "ACTIVO / VERIFICADO" : "NO ACTIVO / NO VERIFICADO"}
             </h1>
             <Image
               src={`${credentialVerificationPath(token)}/foto`}
@@ -56,15 +59,14 @@ export default async function VerifyCredential({ params }: { params: Promise<{ t
               <div><dt className="text-slate-500">Zona</dt><dd className="font-semibold">{credential.ministerio.iglesia.zona.nombre}</dd></div>
               <div className="col-span-2 sm:col-span-1"><dt className="text-slate-500">Código de ministerio</dt><dd className="break-all font-mono font-semibold">{credential.ministerio.codigo || "—"}</dd></div>
               <div className="col-span-2 sm:col-span-1"><dt className="text-slate-500">N.º de credencial</dt><dd className="break-all font-mono font-semibold">{credential.numero_credencial}</dd></div>
-              <div><dt className="text-slate-500">Válida hasta</dt><dd className="font-semibold">{credentialExpiry(credential.fecha_expedicion)}</dd></div>
             </dl>
-            <p className="mt-6 text-xs text-slate-600">Emitida por la {CREDENTIAL_ISSUER}.</p>
+            <p className="mt-6 text-xs text-slate-600">Estado actual registrado por la {CREDENTIAL_ISSUER}.</p>
           </>
         ) : (
           <>
             <ShieldQuestion aria-hidden="true" className="mx-auto mb-3 text-amber-700" size={38} />
             <h1 className="text-xl font-bold">No se pudo verificar la credencial</h1>
-            <p className="mt-2 text-sm text-slate-600">El enlace no corresponde a una credencial vigente. Comprueba el enlace o vuelve a escanear el QR de la credencial.</p>
+            <p className="mt-2 text-sm text-slate-600">El enlace no corresponde a una credencial reconocida. Comprueba el enlace o vuelve a escanear el QR de la credencial.</p>
           </>
         )}
       </article>

@@ -5,10 +5,10 @@ import {
   Church,
   MapPin,
   Search,
-  UserRound,
   X,
 } from "lucide-react";
 import { searchIncludes } from "@/lib/search";
+import PersonSearchAvatar from "./PersonSearchAvatar";
 
 type IglesiaMapa = {
   id: number;
@@ -30,12 +30,14 @@ type MinisterioMapa = {
   alias: string | null;
   tipo: string;
   codigo: string | null;
+  hasImagen: boolean;
   iglesia_id: number;
 };
 
 type ResultadoPersona = {
   kind: "persona";
   id: number;
+  hasImagen: boolean;
   nombreCompleto: string;
   alias: string | null;
   codigo: string | null;
@@ -113,6 +115,7 @@ export default function MapSearchBar({ iglesias, ministerios, onSelect }: MapSea
         items.push({
           kind: "persona",
           id: m.id,
+          hasImagen: m.hasImagen,
           nombreCompleto,
           alias: m.alias,
           codigo: m.codigo,
@@ -302,9 +305,9 @@ function PersonaItem({
     <button
       type="button"
       onClick={onSelect}
-      className="flex w-full items-start gap-3 p-3 text-left hover:bg-indigo-50/60 transition-colors"
+      className="flex w-full cursor-pointer items-start gap-3 p-3 text-left hover:bg-indigo-50/60 transition-colors"
     >
-      <UserRound className="mt-0.5 h-5 w-5 shrink-0 text-indigo-600" />
+      <PersonSearchAvatar key={resultado.id} id={resultado.id} hasImage={resultado.hasImagen} />
       <span className="min-w-0 flex-1">
         <span className="flex flex-wrap items-center gap-2">
           <span className="font-semibold text-slate-800">
@@ -350,7 +353,7 @@ function IglesiaItem({
     <button
       type="button"
       onClick={onSelect}
-      className="flex w-full items-start gap-3 p-3 text-left hover:bg-indigo-50/60 transition-colors"
+      className="flex w-full cursor-pointer items-start gap-3 p-3 text-left hover:bg-indigo-50/60 transition-colors"
     >
       <Church className="mt-0.5 h-5 w-5 shrink-0 text-blue-600" />
       <span className="min-w-0 flex-1">
