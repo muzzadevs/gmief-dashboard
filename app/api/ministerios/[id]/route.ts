@@ -13,6 +13,7 @@ import { buscarDniDuplicado } from "@/lib/ministerioDni";
 import { generarCodigoCandidato, resolverAlcanceZona } from "@/lib/auth";
 import { requireGestionMinisteriosPermission } from "@/lib/gestionMinisteriosPermissions";
 import { registrarAuditoria } from "@/lib/auditoria";
+import { validCredentialWhere } from "@/lib/credentialVerification";
 
 function esConflictoUnico(error: unknown): boolean {
   return (
@@ -35,6 +36,7 @@ export async function GET(
       where: { id: Number(id) },
       omit: { imagen: true },
       include: {
+        _count: { select: { solicitud_items: { where: validCredentialWhere() } } },
         iglesia: { select: { zona_id: true, subzona_id: true } },
         cargos: { select: { cargo_id: true } },
         candidato_detalle: {
@@ -105,6 +107,8 @@ export async function GET(
 
   return NextResponse.json({
     ...ministerio,
+    _count: undefined,
+    acreditado: ministerio.activo && ministerio.tipo === "MINISTERIO" && ministerio._count.solicitud_items > 0,
     has_imagen: imagenCheck,
     fecha_nacimiento: ministerio.fecha_nacimiento
       ? new Date(ministerio.fecha_nacimiento).toISOString().split("T")[0]

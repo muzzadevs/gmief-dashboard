@@ -56,6 +56,7 @@ const ACCIONES = [
   "ASIGNAR",
   "APROBAR",
   "EXPEDIR",
+  "DENEGAR",
   "CAMBIO_PASSWORD",
   "PASSWORD_RESET",
 ];
@@ -124,6 +125,7 @@ function etiquetaAccion(accion: string): string {
     ASIGNAR: "Asignación",
     APROBAR: "Aprobación",
     EXPEDIR: "Expedición",
+    DENEGAR: "Denegación",
     CAMBIO_PASSWORD: "Cambio de contraseña",
     PASSWORD_RESET: "Reinicio de contraseña",
   };

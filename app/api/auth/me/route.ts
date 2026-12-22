@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { verifyToken, resolverPermisos, COOKIE_NAME } from "@/lib/auth";
 import type { UserInfo } from "@/types/auth";
+import { tieneCargoSecretarioDeZona } from "@/lib/cargos";
 
 export async function GET(req: Request) {
   const cookieHeader = req.headers.get("cookie") || "";
@@ -42,6 +43,7 @@ export async function GET(req: Request) {
       isSuperAdmin: true,
       zonaId: null,
       subzonaId: null,
+      esSecretarioDeZona: false,
       permisos: allPermisos,
     };
     return NextResponse.json({ ok: true, user });
@@ -56,6 +58,7 @@ export async function GET(req: Request) {
       apellidos: true,
       username: true,
       must_change_password: true,
+      cargos: { select: { cargo: { select: { cargo: true } } } },
       iglesia: { select: { zona_id: true, subzona_id: true } },
     },
   });
@@ -74,6 +77,7 @@ export async function GET(req: Request) {
     isSuperAdmin: false,
     zonaId: ministerio.iglesia.zona_id,
     subzonaId: ministerio.iglesia.subzona_id,
+    esSecretarioDeZona: tieneCargoSecretarioDeZona(ministerio.cargos),
     permisos,
   };
 

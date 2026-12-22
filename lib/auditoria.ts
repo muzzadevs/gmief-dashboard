@@ -11,6 +11,7 @@ type AccionAuditoria =
   | "ASIGNAR"
   | "APROBAR"
   | "EXPEDIR"
+  | "DENEGAR"
   | "CAMBIO_PASSWORD"
   | "PASSWORD_RESET";
 
@@ -54,7 +55,8 @@ function etiquetaMinisterio(ministerio: {
 
 export async function resolverIdentificacionAuditoria(
   entidad: string,
-  entidadId: string | number | null | undefined
+  entidadId: string | number | null | undefined,
+  db: Prisma.TransactionClient = prisma
 ): Promise<string | null> {
   if (entidadId == null) return null;
   const id = Number(entidadId);
@@ -65,7 +67,7 @@ export async function resolverIdentificacionAuditoria(
       entidad
     )
   ) {
-    const ministerio = await prisma.ministerio.findUnique({
+    const ministerio = await db.ministerio.findUnique({
       where: { id },
       select: { nombre: true, apellidos: true, codigo: true },
     });
@@ -73,7 +75,7 @@ export async function resolverIdentificacionAuditoria(
   }
 
   if (entidad === "Iglesia") {
-    const iglesia = await prisma.iglesia.findUnique({
+    const iglesia = await db.iglesia.findUnique({
       where: { id },
       select: { nombre: true, zona: { select: { codigo: true } } },
     });
@@ -81,7 +83,7 @@ export async function resolverIdentificacionAuditoria(
   }
 
   if (entidad === "Zona") {
-    const zona = await prisma.zona.findUnique({
+    const zona = await db.zona.findUnique({
       where: { id },
       select: { nombre: true, codigo: true },
     });
@@ -89,7 +91,7 @@ export async function resolverIdentificacionAuditoria(
   }
 
   if (entidad === "Subzona") {
-    const subzona = await prisma.subzona.findUnique({
+    const subzona = await db.subzona.findUnique({
       where: { id },
       select: { nombre: true, zona: { select: { nombre: true } } },
     });
@@ -97,12 +99,12 @@ export async function resolverIdentificacionAuditoria(
   }
 
   if (["Rol", "Permisos de rol", "Cargos de rol"].includes(entidad)) {
-    const rol = await prisma.rol.findUnique({ where: { id }, select: { nombre: true } });
+    const rol = await db.rol.findUnique({ where: { id }, select: { nombre: true } });
     return rol?.nombre ?? null;
   }
 
   if (entidad === "Permiso") {
-    const permiso = await prisma.permiso.findUnique({
+    const permiso = await db.permiso.findUnique({
       where: { id },
       select: { nombre: true, clave: true },
     });
@@ -110,7 +112,7 @@ export async function resolverIdentificacionAuditoria(
   }
 
   if (entidad === "Histórico de ministerio") {
-    const historico = await prisma.ministerioHistorico.findUnique({
+    const historico = await db.ministerioHistorico.findUnique({
       where: { id },
       select: {
         ministerio: { select: { nombre: true, apellidos: true, codigo: true } },
@@ -120,7 +122,7 @@ export async function resolverIdentificacionAuditoria(
   }
 
   if (entidad === "Credencial") {
-    const credencial = await prisma.solicitudCredencialItem.findUnique({
+    const credencial = await db.solicitudCredencialItem.findUnique({
       where: { id },
       select: {
         ministerio: { select: { nombre: true, apellidos: true, codigo: true } },
@@ -130,7 +132,7 @@ export async function resolverIdentificacionAuditoria(
   }
 
   if (entidad === "Solicitud de credenciales") {
-    const solicitud = await prisma.solicitudCredencial.findUnique({
+    const solicitud = await db.solicitudCredencial.findUnique({
       where: { id },
       select: {
         items: {
@@ -151,7 +153,8 @@ export async function resolverIdentificacionAuditoria(
 
 export async function registrarAuditoria(
   request: Request,
-  entrada: EntradaAuditoria
+  entrada: EntradaAuditoria,
+  db: Prisma.TransactionClient = prisma
 ): Promise<void> {
   const payload = verifyToken(getToken(request) || "");
   if (!payload) {
@@ -159,7 +162,7 @@ export async function registrarAuditoria(
   }
 
   const actor = payload.ministerioId
-    ? await prisma.ministerio.findUnique({
+    ? await db.ministerio.findUnique({
         where: { id: payload.ministerioId },
         select: { nombre: true, apellidos: true },
       })
@@ -169,7 +172,7 @@ export async function registrarAuditoria(
     : [actor?.nombre, actor?.apellidos].filter(Boolean).join(" ") || payload.username;
   const identificacion =
     entrada.identificacion ??
-    (await resolverIdentificacionAuditoria(entrada.entidad, entrada.entidadId));
+    (await resolverIdentificacionAuditoria(entrada.entidad, entrada.entidadId, db));
   const detalles: Prisma.InputJsonObject = {
     ...(entrada.detalles ?? {}),
     ...(identificacion ? { identificacion } : {}),
@@ -189,7 +192,7 @@ export async function registrarAuditoria(
       : {}),
   };
 
-  await prisma.auditoria.create({
+  await db.auditoria.create({
     data: {
       actor_id: payload.ministerioId,
       actor_username: payload.username,

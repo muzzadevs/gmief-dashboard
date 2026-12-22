@@ -7,7 +7,7 @@ import {
   Search,
   X,
 } from "lucide-react";
-import { searchIncludes } from "@/lib/search";
+import { ministerioMatchesSearch, normalizeSearchText, searchIncludes } from "@/lib/search";
 import PersonSearchAvatar from "./PersonSearchAvatar";
 
 type IglesiaMapa = {
@@ -91,6 +91,8 @@ export default function MapSearchBar({ iglesias, ministerios, onSelect }: MapSea
     if (q.length < 2) return [];
 
     const items: Resultado[] = [];
+    const aliasExactos: ResultadoPersona[] = [];
+    const consultaNormalizada = normalizeSearchText(q);
 
     // Buscar en iglesias
     for (const ig of iglesias) {
@@ -106,26 +108,22 @@ export default function MapSearchBar({ iglesias, ministerios, onSelect }: MapSea
 
     // Buscar en ministerios/candidatos
     for (const m of ministerios) {
-      const nombreCompleto = [m.nombre, m.apellidos].filter(Boolean).join(" ");
-      if (
-        searchIncludes(nombreCompleto, q) ||
-        (m.alias && searchIncludes(m.alias, q)) ||
-        (m.codigo && searchIncludes(m.codigo, q))
-      ) {
-        items.push({
-          kind: "persona",
-          id: m.id,
-          hasImagen: m.hasImagen,
-          nombreCompleto,
-          alias: m.alias,
-          codigo: m.codigo,
-          subtipo: m.tipo === "CANDIDATO" ? "Candidato" : "Obrero",
-          iglesiaId: m.iglesia_id,
-        });
-      }
+      if (!ministerioMatchesSearch(m, q)) continue;
+      const resultado: ResultadoPersona = {
+        kind: "persona",
+        id: m.id,
+        hasImagen: m.hasImagen,
+        nombreCompleto: [m.nombre, m.apellidos].filter(Boolean).join(" "),
+        alias: m.alias,
+        codigo: m.codigo,
+        subtipo: m.tipo === "CANDIDATO" ? "Candidato" : "Obrero",
+        iglesiaId: m.iglesia_id,
+      };
+      const grupo = m.alias && normalizeSearchText(m.alias) === consultaNormalizada ? aliasExactos : items;
+      grupo.push(resultado);
     }
 
-    return items.slice(0, 80);
+    return [...aliasExactos, ...items].slice(0, 80);
   }, [consulta, iglesias, ministerios]);
 
   const handleSelect = (resultado: Resultado) => {
@@ -146,7 +144,7 @@ export default function MapSearchBar({ iglesias, ministerios, onSelect }: MapSea
         className="fixed top-3 left-20 z-[1100] inline-flex items-center gap-2 rounded-xl bg-white/90 backdrop-blur-xl border border-slate-200/80 shadow-[0_4px_16px_rgba(0,0,0,0.08)] px-4 py-2.5 text-sm text-slate-500 hover:bg-white hover:shadow-[0_8px_24px_rgba(0,0,0,0.12)] cursor-pointer"
       >
         <Search className="h-4 w-4 text-slate-400" />
-        <span className="hidden sm:inline">Buscar iglesia, obrero o candidato…</span>
+        <span className="hidden sm:inline">Buscar por nombre, alias o código…</span>
         <span className="sm:hidden">Buscar…</span>
       </button>
 
@@ -203,7 +201,7 @@ function SearchOverlay({
             type="text"
             value={consulta}
             onChange={(e) => setConsulta(e.target.value)}
-            placeholder="Buscar iglesia, obrero o candidato…"
+            placeholder="Iglesia, nombre, alias o código…"
             className="w-full rounded-2xl border border-slate-200 bg-white py-4 pl-12 pr-12 text-base text-slate-800 shadow-2xl outline-none placeholder:text-slate-400 focus:border-indigo-300 focus:ring-4 focus:ring-indigo-100"
             autoComplete="off"
           />
@@ -256,7 +254,7 @@ function SearchResultsList({
             Sin resultados para &ldquo;{q}&rdquo;
           </p>
           <p className="text-xs text-slate-300">
-            Prueba con otro nombre de iglesia, obrero o candidato
+            Prueba con otro nombre, alias o código
           </p>
         </div>
       ) : (

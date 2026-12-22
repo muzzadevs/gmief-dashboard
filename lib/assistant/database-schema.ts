@@ -35,7 +35,7 @@ const PRIVATE_TABLES = new Set([
   "ministerios_historico",
 ]);
 
-const PRIVATE_COLUMN = /(?:password|hash|token|secret|credential|dni|nie|encrypted|telefono|email|direccion|nacimiento|imagen|blob|observacion|notas|detalles|username|actor)/i;
+const PRIVATE_COLUMN = /(?:password|hash|token|secret|credential|dni|nie|encrypted|telefono|email|direccion|nacimiento|imagen|blob|observacion|notas|detalles|username|actor|solicitante|motivo_denegacion)/i;
 
 const SEMANTIC_BY_NAME = new Map(SEMANTIC_TABLES.map((table) => [table.name, table]));
 

@@ -8,7 +8,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ token: 
   const { token } = await params;
   const where = publicCredentialWhere(token);
   const item = where && await prisma.solicitudCredencialItem.findFirst({
-    where,
+    where: { ...where, ministerio: { tipo: "MINISTERIO" } },
     select: { ministerio: { select: { imagen: true } } },
   });
 

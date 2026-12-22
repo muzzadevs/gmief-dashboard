@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireCredencialesPermission } from "@/lib/credencialesPermissions";
 import { registrarAuditoria } from "@/lib/auditoria";
+import { credentialExpiresAt } from "@/lib/credentialVerification";
 
 // POST: Marcar un item de solicitud como expedido
 export async function POST(
@@ -31,7 +32,10 @@ export async function POST(
 
     const result = await prisma.$transaction(async (tx) => {
       // Serializar la expedición de los items de una misma solicitud.
-      await tx.$queryRaw`SELECT id FROM solicitudes_credencial WHERE id = ${solicitudId} FOR UPDATE`;
+      const [solicitud] = await tx.$queryRaw<{ estado: string }[]>`
+        SELECT estado FROM solicitudes_credencial WHERE id = ${solicitudId} FOR UPDATE
+      `;
+      if (!solicitud) return { error: "Solicitud no encontrada", status: 404 } as const;
       const item = await tx.solicitudCredencialItem.findFirst({
         where: { id: itemId, solicitud_id: solicitudId },
         select: {
@@ -40,10 +44,13 @@ export async function POST(
           token_verificacion: true,
           expedida: true,
           fecha_expedicion: true,
+          eliminada_en: true,
           ministerio: { select: { activo: true, tipo: true } },
         },
       });
       if (!item) return { error: "Item no encontrado en esta solicitud", status: 404 } as const;
+      if (item.eliminada_en) return { error: "La credencial fue eliminada", status: 409 } as const;
+      if (solicitud.estado === "DENEGADA") return { error: "La solicitud está denegada", status: 409 } as const;
       if (!item.ministerio.activo || item.ministerio.tipo !== "MINISTERIO") {
         return { error: "El ministerio no está disponible para expedir una credencial", status: 409 } as const;
       }
@@ -54,7 +61,7 @@ export async function POST(
       const fechaExpedicion = new Date();
       await tx.solicitudCredencialItem.update({
         where: { id: item.id },
-        data: { expedida: true, fecha_expedicion: fechaExpedicion },
+        data: { expedida: true, fecha_expedicion: fechaExpedicion, caduca_en: credentialExpiresAt(fechaExpedicion) },
       });
       const pendientes = await tx.solicitudCredencialItem.count({ where: { solicitud_id: solicitudId, expedida: false } });
       const estado = pendientes === 0 ? "COMPLETADA" : "EN_PROCESO";

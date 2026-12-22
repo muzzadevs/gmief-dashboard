@@ -14,6 +14,7 @@ import { buscarDniDuplicado } from "@/lib/ministerioDni";
 import { generarCodigoCandidato, resolverAlcanceZona } from "@/lib/auth";
 import { requireGestionMinisteriosPermission } from "@/lib/gestionMinisteriosPermissions";
 import { registrarAuditoria } from "@/lib/auditoria";
+import { validCredentialWhere } from "@/lib/credentialVerification";
 
 function esConflictoUnico(error: unknown): boolean {
   return (
@@ -58,6 +59,7 @@ export async function GET(req: Request) {
       where,
       omit: { imagen: true },
       include: {
+        _count: { select: { solicitud_items: { where: validCredentialWhere() } } },
         estado: { select: { nombre: true } },
         cargos: { select: { cargo_id: true } },
         candidato_detalle: {
@@ -165,6 +167,7 @@ export async function GET(req: Request) {
         ? new Date(m.candidato_detalle.fecha_candidato_nacional).toISOString().split("T")[0]
         : null,
       activo: m.activo,
+      acreditado: m.activo && m.tipo === "MINISTERIO" && m._count.solicitud_items > 0,
     };
   });
 

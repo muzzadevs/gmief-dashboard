@@ -2,7 +2,9 @@
 
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
+import { ChevronLeft, ClipboardList, FilePlus, IdCard, Library } from "lucide-react";
 import LoaderPersonalizado from "../../components/LoaderPersonalizado";
+import ModuleMenuCard from "../../components/ModuleMenuCard";
 import { useCredencialesPermissions } from "@/app/hooks/useCredencialesPermissions";
 
 export default function GestorCredenciales() {
@@ -19,88 +21,64 @@ export default function GestorCredenciales() {
 
   return (
     <main className="min-h-screen min-h-dvh flex flex-col">
-      {/* Header */}
-      <div className="w-full flex justify-center z-header px-2 sm:px-0">
-        <div className="mt-3 sm:mt-4 w-full sm:w-[95%] max-w-4xl glass-card-solid px-4 sm:px-6 py-3 sm:py-4">
-          <div className="flex flex-col sm:flex-row items-center gap-3">
+      <div className="w-full flex justify-center px-3 pt-4 sm:pt-6 pb-2">
+        <div className="w-full max-w-4xl glass-card-solid px-5 sm:px-8 py-5 sm:py-6">
+          <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
+            <h1 className="text-2xl sm:text-3xl font-bold text-slate-800 tracking-tight">
+              Gestor de Credenciales
+            </h1>
             <button
               type="button"
-              className="btn-primary bg-slate-800 text-white hover:bg-slate-900 shadow-lg shadow-slate-800/20 sm:w-auto"
+              className="btn-primary bg-slate-800 text-white hover:bg-slate-900 shadow-lg shadow-slate-800/20 text-sm"
               onClick={() => router.push("/dashboard")}
-              aria-label="Volver al menú principal"
             >
-              <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-5 h-5">
-                <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 19.5L8.25 12l7.5-7.5" />
-              </svg>
+              <ChevronLeft className="w-5 h-5" aria-hidden="true" />
               Menú principal
             </button>
-            <h2 className="text-lg font-bold text-slate-800 tracking-tight">
-              Gestor de Credenciales
-            </h2>
           </div>
         </div>
       </div>
 
-      {/* Sub-menu cards */}
-      <div className="flex-1 w-full flex justify-center px-3 py-8">
-        <div className="w-full max-w-2xl grid grid-cols-1 sm:grid-cols-2 gap-6">
-          {/* Solicitar */}
-          {canRequest && <button
-            type="button"
-            onClick={() => router.push("/modulos/gestor-credenciales/solicitar")}
-            className="glass-card-solid p-0 overflow-hidden text-left hover:shadow-xl cursor-pointer group"
-          >
-            <div className="h-1.5 bg-gradient-to-r from-blue-500 to-indigo-600" />
-            <div className="p-6 sm:p-8 flex flex-col items-center text-center gap-4">
-              <div className="bg-blue-100 rounded-2xl p-4">
-                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-10 h-10 text-blue-700">
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 0113.5 7.125v-1.5a3.375 3.375 0 00-3.375-3.375H8.25m3.75 9v6m3-3H9m1.5-12H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 00-9-9z" />
-                </svg>
-              </div>
-              <div>
-                <h3 className="font-bold text-xl text-slate-800 group-hover:text-slate-900 transition-colors">
-                  Solicitar
-                </h3>
-                <p className="text-sm text-slate-500 mt-2">
-                  Crear una nueva solicitud de credenciales seleccionando ministerios
-                </p>
-              </div>
-              <div className="flex-shrink-0">
-                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-5 h-5 text-slate-400">
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />
-                </svg>
-              </div>
-            </div>
-          </button>}
-
-          {/* Generar */}
-          {canCreate && <button
-            type="button"
-            onClick={() => router.push("/modulos/gestor-credenciales/generar")}
-            className="glass-card-solid p-0 overflow-hidden text-left hover:shadow-xl cursor-pointer group"
-          >
-            <div className="h-1.5 bg-gradient-to-r from-amber-500 to-orange-600" />
-            <div className="p-6 sm:p-8 flex flex-col items-center text-center gap-4">
-              <div className="bg-amber-100 rounded-2xl p-4">
-                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-10 h-10 text-amber-700">
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M15 9h3.75M15 12h3.75M15 15h3.75M4.5 19.5h15a2.25 2.25 0 002.25-2.25V6.75A2.25 2.25 0 0019.5 4.5h-15a2.25 2.25 0 00-2.25 2.25v10.5A2.25 2.25 0 004.5 19.5zm6-10.125a1.875 1.875 0 11-3.75 0 1.875 1.875 0 013.75 0zm1.294 6.336a6.721 6.721 0 01-3.17.789 6.721 6.721 0 01-3.168-.789 3.376 3.376 0 016.338 0z" />
-                </svg>
-              </div>
-              <div>
-                <h3 className="font-bold text-xl text-slate-800 group-hover:text-slate-900 transition-colors">
-                  Generar
-                </h3>
-                <p className="text-sm text-slate-500 mt-2">
-                  Ver solicitudes pendientes y expedir las credenciales
-                </p>
-              </div>
-              <div className="flex-shrink-0">
-                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-5 h-5 text-slate-400">
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />
-                </svg>
-              </div>
-            </div>
-          </button>}
+      <div className="flex-1 w-full flex justify-center px-3 py-4">
+        <div className="w-full max-w-4xl">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            {canRequest && (
+              <>
+                <ModuleMenuCard
+                  title="Solicitar credenciales"
+                  description="Crea una solicitud de credenciales seleccionando ministerios."
+                  colors={{ bg: "from-blue-500 to-indigo-600", iconBg: "bg-blue-100", iconText: "text-blue-700" }}
+                  icon={<FilePlus className="w-7 h-7" />}
+                  onClick={() => router.push("/modulos/gestor-credenciales/solicitar")}
+                />
+                <ModuleMenuCard
+                  title="Mis solicitudes"
+                  description="Consulta tus solicitudes y el estado de expedición."
+                  colors={{ bg: "from-emerald-500 to-teal-600", iconBg: "bg-emerald-100", iconText: "text-emerald-700" }}
+                  icon={<ClipboardList className="w-7 h-7" />}
+                  onClick={() => router.push("/modulos/gestor-credenciales/mis-solicitudes")}
+                />
+              </>
+            )}
+            {canCreate && (
+              <>
+              <ModuleMenuCard
+                title="Generar credenciales"
+                description="Revisa las solicitudes pendientes y expide las credenciales."
+                colors={{ bg: "from-amber-500 to-orange-600", iconBg: "bg-amber-100", iconText: "text-amber-700" }}
+                icon={<IdCard className="w-7 h-7" />}
+                onClick={() => router.push("/modulos/gestor-credenciales/generar")}
+              />
+              <ModuleMenuCard
+                title="Gestionar credenciales"
+                description="Consulta las credenciales expedidas, descarga el PDF o elimina las que ya no deban utilizarse."
+                colors={{ bg: "from-violet-500 to-indigo-600", iconBg: "bg-violet-100", iconText: "text-violet-700" }}
+                icon={<Library className="w-7 h-7" />}
+                onClick={() => router.push("/modulos/gestor-credenciales/credenciales")}
+              />
+              </>
+            )}
+          </div>
         </div>
       </div>
     </main>

@@ -4,6 +4,7 @@ import { useEffect, useState, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import { SkeletonModuleGrid } from "../components/Skeleton";
 import EmptyState from "../components/EmptyState";
+import ModuleMenuCard from "../components/ModuleMenuCard";
 import { searchIncludes } from "@/lib/search";
 import { useAuthStore } from "@/store/authStore";
 import { LayoutDashboard, Search as SearchIcon } from "lucide-react";
@@ -219,46 +220,16 @@ export default function Dashboard() {
             />
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              {modulosFiltrados.map((modulo, index) => {
-                const colors = getModuleColors(modulo.icono);
-                return (
-                  <button
-                    key={modulo.id}
-                    type="button"
-                    onClick={() => router.push(modulo.href)}
-                    className={`glass-card-solid p-0 overflow-hidden text-left hover:shadow-xl cursor-pointer group`}
-                  >
-                    {/* Barra de color superior */}
-                    <div className={`h-1.5 bg-gradient-to-r ${colors.bg}`} />
-                    
-                    <div className="p-5 sm:p-6 flex items-start gap-4">
-                      {/* Icono */}
-                      <div className={`${colors.iconBg} rounded-xl p-3 flex-shrink-0`}>
-                        <ModuloIcon icono={modulo.icono} className={`w-7 h-7 ${colors.iconText}`} />
-                      </div>
-
-                      {/* Contenido */}
-                      <div className="flex-1 min-w-0">
-                        <h3 className="font-bold text-lg text-slate-800 truncate group-hover:text-slate-900 transition-colors">
-                          {modulo.nombre}
-                        </h3>
-                        {modulo.descripcion && (
-                          <p className="text-sm text-slate-500 mt-1 line-clamp-2">
-                            {modulo.descripcion}
-                          </p>
-                        )}
-                      </div>
-
-                      {/* Flecha */}
-                      <div className="flex-shrink-0 mt-1">
-                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-5 h-5 text-slate-400">
-                          <path strokeLinecap="round" strokeLinejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5" />
-                        </svg>
-                      </div>
-                    </div>
-                  </button>
-                );
-              })}
+              {modulosFiltrados.map((modulo) => (
+                <ModuleMenuCard
+                  key={modulo.id}
+                  title={modulo.nombre}
+                  description={modulo.descripcion}
+                  colors={getModuleColors(modulo.icono)}
+                  icon={<ModuloIcon icono={modulo.icono} className="w-7 h-7" />}
+                  onClick={() => router.push(modulo.href)}
+                />
+              ))}
             </div>
           )}
         </div>

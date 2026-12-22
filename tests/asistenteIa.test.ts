@@ -31,6 +31,9 @@ describe("assistant configuration and retrieval", () => {
     assert.equal(isAssistantAllowedTable("iglesias"), true);
     assert.equal(isAssistantAllowedColumn("password_hash"), false);
     assert.equal(isAssistantAllowedColumn("dni_encrypted"), false);
+    for (const column of ["solicitante_clave", "solicitante_nombre", "solicitante_codigo"]) {
+      assert.equal(isAssistantAllowedColumn(column), false);
+    }
     assert.equal(isAssistantAllowedColumn("nombre"), true);
   });
 

@@ -149,7 +149,7 @@ export default function SolicitarCredenciales() {
       if (res.ok && json?.ok) {
         showSuccess(`Solicitud creada con ${seleccionados.size} ministerio(s)`);
         setTimeout(() => {
-          router.push("/modulos/gestor-credenciales");
+          router.push("/modulos/gestor-credenciales/mis-solicitudes");
         }, 1500);
       } else {
         showError(json?.error || (res.status === 413 ? "Los adjuntos superan el tamaño permitido por el servidor" : "Error al crear solicitud"));

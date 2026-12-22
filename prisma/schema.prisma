@@ -262,11 +262,16 @@ model RolCargo {
 model SolicitudCredencial {
   id          Int      @id @default(autoincrement())
   fecha       DateTime @default(now())
-  estado      String   @default("PENDIENTE") @db.VarChar(20) // PENDIENTE, EN_PROCESO, COMPLETADA
+  estado      String   @default("PENDIENTE") @db.VarChar(20) // PENDIENTE, EN_PROCESO, COMPLETADA, DENEGADA
   notas       String?  @db.VarChar(500)
+  motivo_denegacion String? @db.VarChar(500)
+  solicitante_clave  String? @db.VarChar(32)
+  solicitante_nombre String? @db.VarChar(150)
+  solicitante_codigo String? @db.VarChar(50)
   items       SolicitudCredencialItem[]
   adjuntos    SolicitudCredencialAdjunto[]
 
+  @@index([solicitante_clave, fecha])
   @@map("solicitudes_credencial")
 }
 
@@ -289,11 +294,14 @@ model SolicitudCredencialItem {
   token_verificacion String  @unique @db.Char(32)
   expedida        Boolean  @default(false)
   fecha_expedicion DateTime?
+  caduca_en        DateTime?
+  eliminada_en    DateTime?
   solicitud       SolicitudCredencial @relation(fields: [solicitud_id], references: [id], onDelete: Cascade)
   ministerio      Ministerio          @relation(fields: [ministerio_id], references: [id])
 
   @@index([solicitud_id])
   @@index([ministerio_id])
+  @@index([ministerio_id, expedida, eliminada_en, caduca_en], map: "credenciales_vigencia_idx")
   @@map("solicitud_credencial_items")
 }
 

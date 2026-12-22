@@ -1,5 +1,7 @@
 "use client";
 
+import MigasGestionMinisterios from "../MigasGestionMinisterios";
+
 import React, { useEffect, useState } from "react";
 import LoaderPersonalizado from "../../../components/LoaderPersonalizado";
 import Combobox from "../../../components/ui/Combobox";
@@ -97,6 +99,7 @@ export default function EditarMinisterio() {
   const { toast, showSuccess, showError, hideToast } = useToast();
   const [estados, setEstados] = useState<Estado[]>([]);
   const [cargos, setCargos] = useState<Cargo[]>([]);
+  const [errorCarga, setErrorCarga] = useState("");
   const [todasIglesias, setTodasIglesias] = useState<IglesiaTodas[]>([]);
   const [form, setForm] = useState<MinisterioForm | null>(null);
   const [loading, setLoading] = useState(false);
@@ -152,21 +155,27 @@ export default function EditarMinisterio() {
       router.push("/modulos/gestion-ministerios/ministerios");
       return;
     }
+    const controller = new AbortController();
+    const { signal } = controller;
     const fetchData = async () => {
       const [estRes, carRes, minRes, igRes] = await Promise.all([
-        fetch(`/api/estados`),
-        fetch(`/api/cargos`),
-        fetch(`/api/ministerios/${id}`),
-        fetch(`/api/iglesias/todas`),
+        fetch("/api/estados", { signal }),
+        fetch("/api/cargos", { cache: "no-store", signal }),
+        fetch(`/api/ministerios/${id}`, { signal }),
+        fetch("/api/iglesias/todas", { signal }),
       ]);
+      if (!carRes.ok) throw new Error("No se pudo cargar el catálogo de cargos");
+      if (![estRes, minRes, igRes].every((res) => res.ok)) throw new Error("No se pudieron cargar los datos del ministerio");
+      const catalogo: Cargo[] = await carRes.json();
+      if (!Array.isArray(catalogo) || catalogo.length === 0) throw new Error("El catálogo de cargos está vacío");
       setEstados(await estRes.json());
-      setCargos(await carRes.json());
+      setCargos(catalogo);
       const minData = await minRes.json();
       const iglesiasData = await igRes.json();
       setTodasIglesias(iglesiasData);
 
       // Obtener el código de zona de la iglesia del ministerio
-      const zonaRes = await fetch(`/api/ministerios/next-codigo?iglesiaId=${minData.iglesia_id}`);
+      const zonaRes = await fetch(`/api/ministerios/next-codigo?iglesiaId=${minData.iglesia_id}`, { signal });
       const zonaData = await zonaRes.json();
       const zonaCodigo = zonaData.codigoZona || "";
       setCodigoZona(zonaCodigo);
@@ -202,6 +211,7 @@ export default function EditarMinisterio() {
             ? fechasEtapa.fecha_candidato_local
             : fechasEtapa.fecha_candidato_nacional;
 
+      setErrorCarga("");
       setForm({
         ...minData,
         iglesia_id: String(minData.iglesia_id),
@@ -231,7 +241,7 @@ export default function EditarMinisterio() {
       setHadPastorCargo(hasPastor);
       if (hasPastor) {
         try {
-          const pastorRes = await fetch(`/api/pastores?ministerioId=${id}`);
+          const pastorRes = await fetch(`/api/pastores?ministerioId=${id}`, { signal });
           const pastorData = await pastorRes.json();
           if (pastorData && pastorData.iglesia_id) {
             setPastorIglesiaId(String(pastorData.iglesia_id));
@@ -243,7 +253,10 @@ export default function EditarMinisterio() {
         }
       }
     };
-    fetchData();
+    void fetchData().catch((error: unknown) => {
+      if (!signal.aborted) setErrorCarga(error instanceof Error ? error.message : "No se pudo cargar el editor");
+    });
+    return () => controller.abort();
   }, [iglesiaSelected, router, ministerioEditId]);
 
   useEffect(() => {
@@ -668,7 +681,15 @@ export default function EditarMinisterio() {
       });
       const updateData = await res.json();
       if (!res.ok) { throw new Error(updateData.error || "No se pudo actualizar"); }
-      await fetch(`/api/ministerio_cargo/${form.id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ cargos: form.cargos }) });
+      const cargoRes = await fetch(`/api/ministerio_cargo/${form.id}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ cargos: form.cargos }),
+      });
+      if (!cargoRes.ok) {
+        const errorData = await cargoRes.json().catch(() => null);
+        throw new Error(errorData?.error || "No se pudieron guardar los cargos");
+      }
       if (imagenFile) { const formData = new FormData(); formData.append("imagen", imagenFile); await fetch(`/api/ministerios/${form.id}/imagen`, { method: "POST", body: formData }); }
       else if (imagenRemoved && hasImagen) { await fetch(`/api/ministerios/${form.id}/imagen`, { method: "DELETE" }); }
 
@@ -719,7 +740,21 @@ export default function EditarMinisterio() {
   }
   if (!canEdit && !canEditInZone) return <GestionMinisteriosSinPermisoEdicion />;
 
-  if (!iglesiaSelected || !form || estados.length === 0 || cargos.length === 0) {
+  if (errorCarga) {
+    return (
+      <main className="min-h-screen px-3 py-8">
+        <div className="mx-auto max-w-3xl glass-card-solid p-5 sm:p-8">
+          <MigasGestionMinisterios nivel="ministerios" pagina="Editar ministerio" />
+          <p role="alert" className="mt-4 text-sm text-red-700">{errorCarga}</p>
+          <button type="button" className="btn-primary mt-4 bg-slate-800 text-white" onClick={() => window.location.reload()}>
+            Reintentar
+          </button>
+        </div>
+      </main>
+    );
+  }
+
+  if (!iglesiaSelected || !form || form.id !== ministerioEditId || estados.length === 0 || cargos.length === 0) {
     return <LoaderPersonalizado>Cargando...</LoaderPersonalizado>;
   }
   if (canEditInZone && iglesiaSelected.zona_id !== zoneId) {
@@ -742,7 +777,6 @@ export default function EditarMinisterio() {
   }));
 
   const isCandidato = form.tipo === "CANDIDATO";
-  const filteredCargos = isCandidato ? cargos.filter((c) => c.id !== 4) : cargos;
   const hasPastorCargo = form.cargos.includes(PASTOR_CARGO_ID);
 
   const docValue = docType === "DNI" ? form.dni : form.nie;
@@ -755,7 +789,8 @@ export default function EditarMinisterio() {
       <Toast message={toast.message} type={toast.type} show={toast.show} onClose={hideToast} />
       <main className="min-h-screen flex flex-col items-center justify-center px-3 py-8">
         <div className="w-full max-w-3xl lg:max-w-5xl glass-card-solid p-5 sm:p-8">
-          <div className="flex flex-col sm:flex-row items-center justify-between gap-4 mb-6">
+          <MigasGestionMinisterios nivel="ministerios" pagina={isCandidato ? "Editar candidato" : "Editar ministerio"} navegacionDeshabilitada={loading} />
+          <div className="flex flex-col sm:flex-row items-center justify-between gap-4 mt-4 mb-6">
             <div className="flex items-center gap-3 flex-1">
               <h2 className="text-2xl font-bold text-slate-800 tracking-tight text-center sm:text-left">Editar {isCandidato ? "Candidato" : "Ministerio"}</h2>
               {isCandidato && (<span className="px-3 py-1 rounded-full bg-blue-100 text-blue-700 text-xs font-bold uppercase tracking-wider">Candidato</span>)}
@@ -768,10 +803,6 @@ export default function EditarMinisterio() {
                 disabled={loading}
               >
                 HISTÓRICO
-              </button>
-              <button type="button" className="btn-primary bg-slate-800 text-white hover:bg-slate-900 shadow-lg shadow-slate-800/20" onClick={() => router.push("/modulos/gestion-ministerios/ministerios")} aria-label="Volver" disabled={loading}>
-                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-5 h-5"><path strokeLinecap="round" strokeLinejoin="round" d="M15.75 19.5L8.25 12l7.5-7.5" /></svg>
-                Volver
               </button>
             </div>
           </div>
@@ -920,10 +951,28 @@ export default function EditarMinisterio() {
               <div className="flex flex-col gap-1.5"><label htmlFor="email" className="font-medium text-slate-700 text-sm">Email</label><input id="email" name="email" value={form.email} onChange={handleChange} type="email" className="input-glass w-full" autoComplete="off" /></div>
             </div>
 
-            {!isCandidato && filteredCargos.length > 0 && (
-              <div><label className="block font-semibold mb-2 text-slate-700 text-sm">Cargos <span className="text-red-500">*</span></label>
-                <div className="flex flex-wrap gap-2">{filteredCargos.map((cargo) => (<label key={cargo.id} className={`flex items-center gap-2 text-sm px-3 py-2 rounded-xl border transition-all cursor-pointer select-none ${cargo.id === 4 ? "bg-emerald-50 border-emerald-200 text-emerald-800 font-bold" : form.cargos.includes(cargo.id) ? "bg-blue-50 border-blue-200 text-blue-800" : "bg-white border-slate-200 text-slate-600 hover:border-slate-300"}`}><input type="checkbox" checked={form.cargos.includes(cargo.id)} disabled={cargo.id === 4} onChange={() => handleCargoChange(cargo.id)} className="accent-blue-600 w-4 h-4" />{cargo.cargo}</label>))}</div>
-              </div>
+            {!isCandidato && (
+              <fieldset className="min-w-0">
+                <legend className="font-semibold mb-2 text-slate-700 text-sm">Cargos <span className="text-red-500">*</span></legend>
+                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2">
+                  {cargos.map((cargo) => {
+                    const asignado = form.cargos.includes(cargo.id);
+                    const obligatorio = cargo.id === 4;
+                    const estilo = obligatorio
+                      ? "bg-emerald-50 border-emerald-200 text-emerald-800 font-bold"
+                      : asignado
+                        ? "bg-blue-50 border-blue-200 text-blue-800"
+                        : "bg-white border-slate-200 text-slate-600 hover:border-slate-300";
+
+                    return (
+                      <label key={cargo.id} className={`flex min-w-0 items-center gap-2 px-3 py-2 rounded-xl border text-sm transition-colors cursor-pointer select-none ${estilo}`}>
+                        <input type="checkbox" checked={asignado} disabled={obligatorio} onChange={() => handleCargoChange(cargo.id)} className="size-4 shrink-0 accent-blue-600" />
+                        <span className="min-w-0 [overflow-wrap:anywhere]">{cargo.cargo}</span>
+                      </label>
+                    );
+                  })}
+                </div>
+              </fieldset>
             )}
 
             {/* Pastor iglesia selector */}

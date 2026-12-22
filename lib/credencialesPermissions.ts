@@ -4,6 +4,15 @@ import { prisma } from "@/lib/prisma";
 
 export type CredencialesPermission = "crear" | "solicitar";
 
+type CredencialesAccess = {
+  zonaId: number | null;
+  solicitante: {
+    solicitante_clave: string;
+    solicitante_nombre: string;
+    solicitante_codigo: string | null;
+  };
+};
+
 export async function requireCredencialesPermission(
   request: Request,
   permission: CredencialesPermission
@@ -15,7 +24,7 @@ export async function requireCredencialesPermission(
 export async function getCredencialesAccess(
   request: Request,
   permission: CredencialesPermission
-): Promise<{ denied: NextResponse } | { zonaId: number | null }> {
+): Promise<{ denied: NextResponse } | CredencialesAccess> {
   const cookieToken = request.headers
     .get("cookie")
     ?.split(";")
@@ -33,7 +42,16 @@ export async function getCredencialesAccess(
     return { denied: NextResponse.json({ ok: false, error: "NO_AUTH" }, { status: 401 }) };
   }
 
-  if (payload.isSuperAdmin) return { zonaId: null };
+  if (payload.isSuperAdmin) {
+    return {
+      zonaId: null,
+      solicitante: {
+        solicitante_clave: "admin",
+        solicitante_nombre: "Administrador Sistema",
+        solicitante_codigo: null,
+      },
+    };
+  }
 
   if (!payload.ministerioId) {
     return { denied: NextResponse.json({ ok: false, error: "Sin permisos" }, { status: 403 }) };
@@ -42,7 +60,13 @@ export async function getCredencialesAccess(
   const [ministerio, modulo] = await Promise.all([
     prisma.ministerio.findUnique({
       where: { id: payload.ministerioId },
-      select: { activo: true, iglesia: { select: { zona_id: true } } },
+      select: {
+        activo: true,
+        nombre: true,
+        apellidos: true,
+        codigo: true,
+        iglesia: { select: { zona_id: true } },
+      },
     }),
     prisma.modulo.findFirst({
       where: { href: "/modulos/gestor-credenciales", activo: true },
@@ -59,7 +83,14 @@ export async function getCredencialesAccess(
     return { denied: NextResponse.json({ ok: false, error: "Sin permisos" }, { status: 403 }) };
   }
 
-  return { zonaId: ministerio.iglesia.zona_id };
+  return {
+    zonaId: ministerio.iglesia.zona_id,
+    solicitante: {
+      solicitante_clave: `ministerio:${payload.ministerioId}`,
+      solicitante_nombre: [ministerio.nombre, ministerio.apellidos].filter(Boolean).join(" ").trim(),
+      solicitante_codigo: ministerio.codigo,
+    },
+  };
 }
 
 export function ministeriosSolicitablesWhere(zonaId: number | null) {

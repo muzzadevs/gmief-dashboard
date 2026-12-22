@@ -64,5 +64,6 @@ export function useGestionMinisteriosPermissions() {
     isSuperAdmin,
     canDelete: isSuperAdmin || permissions.includes("borrar"),
     zoneId: user?.zonaId ?? null,
+    esSecretarioDeZona: user?.esSecretarioDeZona ?? false,
   };
 }

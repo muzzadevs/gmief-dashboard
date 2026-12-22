@@ -1,7 +1,10 @@
 "use client";
 
+import MigasGestionMinisterios from "../MigasGestionMinisterios";
+
 import React, { useEffect, useState } from "react";
 import Image from "next/image";
+import { IdCard } from "lucide-react";
 import LoaderPersonalizado from "../../../components/LoaderPersonalizado";
 import { useRouter } from "next/navigation";
 import { useZonasStore } from "@/store/zonasStore";
@@ -44,7 +47,6 @@ export default function Ministerios() {
   const canEditMinisterios = canEditInZone
     ? iglesiaSelected?.zona_id === zoneId
     : canEdit;
-  const setZonaSelected = useZonasStore((s) => s.setZonaSelected);
   const setMinisterioEditId = useZonasStore((s) => s.setMinisterioEditId);
   const [ministerios, setMinisterios] = useState<Ministerio[]>([]);
   const [cargos, setCargos] = useState<Cargo[]>([]);
@@ -175,38 +177,10 @@ export default function Ministerios() {
 
       {/* Menú superior */}
       <div className="w-full flex justify-center z-header mb-4 sm:sticky sm:top-0 px-2 sm:px-0">
-        <div className="mt-3 sm:mt-4 w-full sm:w-[95%] flex flex-col sm:flex-row items-stretch sm:items-center gap-3 sm:gap-6 glass-card-solid px-4 sm:px-6 py-3">
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              className="btn-primary bg-slate-800 text-white hover:bg-slate-900 shadow-lg shadow-slate-800/20"
-              onClick={() => {
-                setZonaSelected(null);
-                router.push("/modulos/gestion-ministerios");
-              }}
-              aria-label="Volver a zonas"
-            >
-              <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-5 h-5">
-                <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 19.5L8.25 12l7.5-7.5" />
-              </svg>
-              Zonas
-            </button>
-            <button
-              type="button"
-              className="btn-primary bg-slate-800 text-white hover:bg-slate-900 shadow-lg shadow-slate-800/20"
-              onClick={() => router.push("/modulos/gestion-ministerios/zonas-subzonas")}
-              aria-label="Volver a iglesias"
-            >
-              <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-5 h-5">
-                <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 19.5L8.25 12l7.5-7.5" />
-              </svg>
-              Volver
-            </button>
-          </div>
+        <div className="mt-3 sm:mt-4 w-full sm:w-[95%] flex flex-col gap-3 glass-card-solid px-4 sm:px-6 py-3">
+          <MigasGestionMinisterios nivel="ministerios" />
+          <h1 className="sr-only">Ministerios de {iglesiaSelected.nombre}</h1>
           <div className="flex flex-row items-center gap-3 w-full flex-wrap">
-            <span className="font-semibold text-lg text-slate-800 truncate">
-              Iglesia {iglesiaSelected.nombre}
-            </span>
             {/* Pastor badge */}
             {pastorInfo && pastorDisplayName && (
               <button
@@ -223,7 +197,7 @@ export default function Ministerios() {
             )}
             {canEditMinisterios && <button
               type="button"
-              className="btn-primary bg-emerald-600 text-white hover:bg-emerald-700 shadow-lg shadow-emerald-600/20 ml-auto sm:ml-2"
+              className="btn-primary bg-emerald-600 text-white hover:bg-emerald-700 shadow-lg shadow-emerald-600/20 ml-auto"
               onClick={() => router.push("/modulos/gestion-ministerios/agregar-ministerio")}
               aria-label="Agregar"
             >
@@ -377,6 +351,12 @@ export default function Ministerios() {
                           <span className={`font-semibold text-base truncate ${isInactive ? "text-slate-400" : "text-slate-800"}`}>
                             {titulo}
                           </span>
+                          {min.acreditado && (
+                            <span className="shrink-0 rounded-lg bg-amber-100 p-1.5 text-amber-700" title="Credencial vigente">
+                              <IdCard className="size-4" aria-hidden="true" />
+                              <span className="sr-only">Credencial vigente</span>
+                            </span>
+                          )}
                           {isInactive && (
                             <span className="px-2 py-0.5 rounded-full bg-red-100 text-red-600 text-[10px] font-bold uppercase tracking-wider">
                               Inactivo

@@ -2,20 +2,17 @@
 
 import { useEffect, useState, useCallback, useMemo } from "react";
 import { useRouter, useParams } from "next/navigation";
-import dynamic from "next/dynamic";
 import Image from "next/image";
-import { Paperclip } from "lucide-react";
+import { Ban, Paperclip } from "lucide-react";
 import LoaderPersonalizado from "../../../../components/LoaderPersonalizado";
 import CredentialAttachmentsModal from "../../../../components/CredentialAttachmentsModal";
 import Toast, { useToast } from "../../../../components/Toast";
 import type { CredentialArtworkData } from "@/lib/credentialArtwork";
 import { generateCredentialPdf } from "@/lib/credentialPdf";
 import { useCredencialesPermissions } from "@/app/hooks/useCredencialesPermissions";
+import SolicitudEstado from "../../SolicitudEstado";
 
-const CredentialCard3D = dynamic(
-  () => import("../../../../components/CredentialCard3D"),
-  { ssr: false }
-);
+import { CredencialDialog, CredencialPreview } from "../../CredencialDialog";
 
 type MinisterioItem = {
   id: number;
@@ -35,7 +32,8 @@ type MinisterioItem = {
 type SolicitudItem = {
   id: number;
   numero_credencial: string;
-  token_verificacion: string;
+  token_verificacion: string | null;
+  eliminada_en: string | null;
   expedida: boolean;
   fecha_expedicion: string | null;
   ministerio: MinisterioItem;
@@ -45,13 +43,16 @@ type SolicitudDetail = {
   id: number;
   fecha: string;
   estado: string;
+  motivo_denegacion: string | null;
+  solicitante: string;
   notas: string | null;
   adjuntos: { id: number }[];
   items: SolicitudItem[];
 };
 
-function getCredentialData(item: SolicitudItem): CredentialArtworkData {
+function getCredentialData(item: SolicitudItem): CredentialArtworkData | null {
   const { ministerio, numero_credencial, token_verificacion, fecha_expedicion } = item;
+  if (!token_verificacion) return null;
   return {
     nombre: ministerio.nombre,
     apellidos: ministerio.apellidos,
@@ -76,6 +77,10 @@ export default function SolicitudDetalle() {
   const [previewItem, setPreviewItem] = useState<SolicitudItem | null>(null);
   const [showAttachments, setShowAttachments] = useState(false);
   const [expediting, setExpediting] = useState<number | null>(null);
+  const [denegar, setDenegar] = useState(false);
+  const [motivo, setMotivo] = useState("");
+  const [denegando, setDenegando] = useState(false);
+  const [errorDenegacion, setErrorDenegacion] = useState("");
   const { toast, showSuccess, showError, hideToast } = useToast();
   const previewData = useMemo(() => previewItem && getCredentialData(previewItem), [previewItem]);
 
@@ -98,11 +103,22 @@ export default function SolicitudDetalle() {
   }, [ready, canCreate, fetchSolicitud]);
 
   const handleExpedir = async (item: SolicitudItem) => {
+    const original = getCredentialData(item);
+    if (!original) return;
+    let pdfData: CredentialArtworkData = original;
     setExpediting(item.id);
     let confirmed = item.expedida && Boolean(item.fecha_expedicion);
     try {
-      let pdfData = getCredentialData(item);
-      if (!confirmed) {
+      if (item.expedida) {
+        const res = await fetch(`/api/credenciales/${item.id}`);
+        const json = await res.json();
+        if (!res.ok || !json.ok) {
+          showError(json.error || "No se pudo obtener la credencial");
+          await fetchSolicitud();
+          return;
+        }
+        pdfData = json.data;
+      } else {
         const res = await fetch(`/api/solicitudes-credencial/${solicitudId}/expedir`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -133,25 +149,36 @@ export default function SolicitudDetalle() {
     }
   };
 
+  const handleDenegar = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setDenegando(true);
+    setErrorDenegacion("");
+    try {
+      const res = await fetch(`/api/solicitudes-credencial/${solicitudId}/denegar`, {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ motivo }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.ok) {
+        if (res.status === 409) await fetchSolicitud();
+        throw new Error(json.error || "No se pudo denegar la solicitud");
+      }
+      setSolicitud((actual) => actual && { ...actual, ...json.data });
+      setDenegar(false);
+      showSuccess("Solicitud denegada");
+      await fetchSolicitud();
+    } catch (error) {
+      setErrorDenegacion(error instanceof Error ? error.message : "No se pudo denegar la solicitud");
+    } finally {
+      setDenegando(false);
+    }
+  };
+
   const getDisplayName = (m: MinisterioItem) =>
     m.alias ? m.alias : `${m.nombre} ${m.apellidos || ""}`.trim();
 
   if (!ready || !canCreate) {
     return <LoaderPersonalizado>Cargando permisos...</LoaderPersonalizado>;
   }
-
-  const getEstadoBadge = (estado: string) => {
-    switch (estado) {
-      case "PENDIENTE":
-        return { bg: "bg-amber-100", text: "text-amber-800", label: "Pendiente", icon: "🟡" };
-      case "EN_PROCESO":
-        return { bg: "bg-blue-100", text: "text-blue-800", label: "En proceso", icon: "🔵" };
-      case "COMPLETADA":
-        return { bg: "bg-emerald-100", text: "text-emerald-800", label: "Solicitud Terminada", icon: "✅" };
-      default:
-        return { bg: "bg-slate-100", text: "text-slate-800", label: estado, icon: "⚪" };
-    }
-  };
 
   if (loading) {
     return (
@@ -169,7 +196,6 @@ export default function SolicitudDetalle() {
     );
   }
 
-  const badge = getEstadoBadge(solicitud.estado);
   const totalExpedidos = solicitud.items.filter((i) => i.expedida).length;
 
   return (
@@ -194,9 +220,7 @@ export default function SolicitudDetalle() {
               <h2 className="text-lg font-bold text-slate-800 tracking-tight">
                 Solicitud #{solicitud.id}
               </h2>
-              <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold ${badge.bg} ${badge.text}`}>
-                {badge.icon} {badge.label}
-              </span>
+              <SolicitudEstado estado={solicitud.estado} />
               <span className="text-xs text-slate-500">
                 {totalExpedidos}/{solicitud.items.length} expedidas
               </span>
@@ -204,7 +228,20 @@ export default function SolicitudDetalle() {
             <button type="button" onClick={() => setShowAttachments(true)} className="btn-primary bg-blue-600 text-white hover:bg-blue-700 shadow-md text-sm sm:ml-auto">
               <Paperclip className="h-4 w-4" aria-hidden="true" /> Adjuntos ({solicitud.adjuntos.length})
             </button>
+            {(solicitud.estado === "PENDIENTE" || solicitud.estado === "EN_PROCESO") && (
+              <button type="button" disabled={expediting !== null} onClick={() => { setMotivo(""); setErrorDenegacion(""); setDenegar(true); }}
+                className="btn-primary bg-red-600 text-white hover:bg-red-700 disabled:opacity-50 text-sm">
+                <Ban className="size-4" aria-hidden="true" /> Denegar
+              </button>
+            )}
           </div>
+
+          <p className="mt-3 text-sm text-slate-600">Solicitada por: <strong>{solicitud.solicitante}</strong></p>
+          {solicitud.motivo_denegacion && (
+            <p className="mt-3 whitespace-pre-wrap break-words rounded-lg bg-red-50 p-3 text-sm text-red-800">
+              <strong>Motivo de la denegación: </strong>{solicitud.motivo_denegacion}
+            </p>
+          )}
 
           {/* Progress bar */}
           <div className="mt-3 flex items-center gap-3">
@@ -264,7 +301,9 @@ export default function SolicitudDetalle() {
                           {m.codigo}
                         </span>
                       )}
-                      {item.expedida && (
+                      {item.eliminada_en ? (
+                        <span className="rounded-full bg-red-100 px-2 py-0.5 text-xs font-semibold text-red-800">Eliminada</span>
+                      ) : item.expedida && (
                         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 text-[10px] font-bold">
                           ✅ Expedida
                         </span>
@@ -287,6 +326,7 @@ export default function SolicitudDetalle() {
                   </div>
 
                   {/* Actions */}
+                  {!item.eliminada_en && item.token_verificacion && (item.expedida || solicitud.estado !== "DENEGADA") && (
                   <div className="flex flex-col gap-2 flex-shrink-0">
                         <button
                           type="button"
@@ -325,6 +365,7 @@ export default function SolicitudDetalle() {
                       </span>
                     )}
                   </div>
+                  )}
                 </div>
               </div>
             );
@@ -334,59 +375,34 @@ export default function SolicitudDetalle() {
 
       {showAttachments && <CredentialAttachmentsModal solicitudId={solicitud.id} adjuntos={solicitud.adjuntos} onClose={() => setShowAttachments(false)} />}
 
-      {/* 3D Preview Modal */}
+      {denegar && (
+        <CredencialDialog title={`Denegar solicitud #${solicitud.id}`} busy={denegando} onClose={() => setDenegar(false)}>
+          <form onSubmit={handleDenegar} className="flex flex-col gap-3">
+            {totalExpedidos > 0 && <p className="text-sm text-slate-600">Las credenciales ya expedidas se mantendrán. Se cerrará la tramitación de las pendientes.</p>}
+            <label htmlFor="motivo-denegacion" className="text-sm font-semibold">Motivo de la denegación</label>
+            <textarea id="motivo-denegacion" className="input-glass w-full" rows={4} required maxLength={500} value={motivo}
+              disabled={denegando} onChange={(event) => setMotivo(event.target.value)} />
+            <p className="text-sm text-slate-600">El motivo será visible para quien hizo la solicitud.</p>
+            {errorDenegacion && <p role="alert" className="text-sm text-red-700">{errorDenegacion}</p>}
+            <div className="flex flex-wrap justify-end gap-2">
+              <button type="button" className="btn-primary bg-slate-100 text-slate-700" disabled={denegando} onClick={() => setDenegar(false)}>Cancelar</button>
+              <button type="submit" className="btn-primary bg-red-600 text-white hover:bg-red-700 disabled:opacity-50" disabled={denegando || !motivo.trim()}>
+                {denegando ? "Denegando…" : "Confirmar denegación"}
+              </button>
+            </div>
+          </form>
+        </CredencialDialog>
+      )}
+
       {previewItem && previewData && (
-        <div
-          className="fixed inset-0 z-modal flex items-center justify-center bg-black/90 backdrop-blur-md p-4"
-          onClick={() => setPreviewItem(null)}
-        >
-          <div
-            className="w-full max-w-3xl flex flex-col gap-4"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between px-2">
-              <h3 className="text-white font-bold text-lg">
-                {getDisplayName(previewItem.ministerio)}
-                {previewItem.ministerio.codigo && <span className="ml-2 text-xs font-mono text-white/60">{previewItem.ministerio.codigo}</span>}
-              </h3>
-              <button
-                type="button"
-                onClick={() => setPreviewItem(null)}
-                className="text-white/60 hover:text-white transition-colors p-2 hover:bg-white/10 rounded-lg"
-              >
-                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-6 h-6">
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
-                </svg>
-              </button>
-            </div>
-
-            <CredentialCard3D key={previewItem.id} data={previewData} />
-
-            <div className="flex gap-3 justify-center mt-2">
-              <button
-                type="button"
-                className="btn-primary bg-gradient-to-r from-amber-500 to-orange-500 text-white hover:from-amber-600 hover:to-orange-600 shadow-lg shadow-amber-500/25 text-sm px-6 py-2.5 disabled:opacity-50"
-                disabled={expediting !== null}
-                onClick={() => {
-                  handleExpedir(previewItem);
-                  setPreviewItem(null);
-                }}
-              >
-                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-5 h-5">
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M6.72 13.829c-.24.03-.48.062-.72.096m.72-.096a42.415 42.415 0 0110.56 0m-10.56 0L6.34 18m10.94-4.171c.24.03.48.062.72.096m-.72-.096L17.66 18m0 0l.229 2.523a1.125 1.125 0 01-1.12 1.227H7.231c-.662 0-1.18-.568-1.12-1.227L6.34 18m11.318 0h1.091A2.25 2.25 0 0021 15.75V9.456c0-1.081-.768-2.015-1.837-2.175a48.055 48.055 0 00-1.913-.247M6.34 18H5.25A2.25 2.25 0 013 15.75V9.456c0-1.081.768-2.015 1.837-2.175a48.041 48.041 0 011.913-.247m10.5 0a48.536 48.536 0 00-10.5 0m10.5 0V3.375c0-.621-.504-1.125-1.125-1.125h-8.25c-.621 0-1.125.504-1.125 1.125v3.659M18.75 7.131H5.25" />
-                </svg>
-                {previewItem.expedida ? "Descargar PDF" : "Expedir y descargar PDF"}
-              </button>
-              <button
-                type="button"
-                className="btn-primary bg-white/10 text-white hover:bg-white/20 shadow-lg text-sm px-6 py-2.5 border border-white/10"
-                onClick={() => setPreviewItem(null)}
-              >
-                Cerrar
-              </button>
-            </div>
-          </div>
-        </div>
+        <CredencialPreview
+          data={previewData}
+          title={getDisplayName(previewItem.ministerio)}
+          action={previewItem.expedida ? "Descargar PDF" : "Expedir y descargar PDF"}
+          busy={expediting !== null}
+          onClose={() => setPreviewItem(null)}
+          onAction={() => { void handleExpedir(previewItem); setPreviewItem(null); }}
+        />
       )}
     </main>
   );

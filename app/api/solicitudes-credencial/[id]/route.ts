@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { decrypt } from "@/lib/encryption";
 import { requireCredencialesPermission } from "@/lib/credencialesPermissions";
 import { compararCargos } from "@/lib/cargos";
+import { etiquetaSolicitanteCredencial } from "@/lib/solicitanteCredencial";
 
 // GET: Obtener solicitud con detalle completo de ministerios
 export async function GET(
@@ -65,6 +66,8 @@ export async function GET(
       id: solicitud.id,
       fecha: solicitud.fecha,
       estado: solicitud.estado,
+      motivo_denegacion: solicitud.motivo_denegacion,
+      solicitante: etiquetaSolicitanteCredencial(solicitud),
       notas: solicitud.notas,
       adjuntos: solicitud.adjuntos,
       items: solicitud.items.map((item) => {
@@ -83,7 +86,8 @@ export async function GET(
         return {
           id: item.id,
           numero_credencial: item.numero_credencial,
-          token_verificacion: item.token_verificacion,
+          token_verificacion: item.eliminada_en || (solicitud.estado === "DENEGADA" && !item.expedida) ? null : item.token_verificacion,
+          eliminada_en: item.eliminada_en,
           expedida: item.expedida,
           fecha_expedicion: item.fecha_expedicion,
           ministerio: {

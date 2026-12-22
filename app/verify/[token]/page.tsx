@@ -15,7 +15,7 @@ export default async function VerifyCredential({ params }: { params: Promise<{ t
   const { token } = await params;
   const where = publicCredentialWhere(token);
   const credential = where && await prisma.solicitudCredencialItem.findFirst({
-    where,
+    where: { ...where, ministerio: { tipo: "MINISTERIO" } },
     select: {
       numero_credencial: true,
       ministerio: {
@@ -66,7 +66,7 @@ export default async function VerifyCredential({ params }: { params: Promise<{ t
           <>
             <ShieldQuestion aria-hidden="true" className="mx-auto mb-3 text-amber-700" size={38} />
             <h1 className="text-xl font-bold">No se pudo verificar la credencial</h1>
-            <p className="mt-2 text-sm text-slate-600">El enlace no corresponde a una credencial reconocida. Comprueba el enlace o vuelve a escanear el QR de la credencial.</p>
+            <p className="mt-2 text-sm text-slate-600">La credencial no está vigente o el enlace no es válido.</p>
           </>
         )}
       </article>

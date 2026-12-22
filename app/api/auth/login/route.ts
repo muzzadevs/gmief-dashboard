@@ -10,6 +10,7 @@ import {
   resolverPermisos,
 } from "@/lib/auth";
 import type { LoginResponse, UserInfo } from "@/types/auth";
+import { tieneCargoSecretarioDeZona } from "@/lib/cargos";
 
 const LOGIN_WINDOW_MS = 15 * 60 * 1000;
 const LOGIN_MAX_FAILURES = 50;
@@ -104,6 +105,7 @@ export async function POST(req: Request) {
         isSuperAdmin: true,
         zonaId: null,
         subzonaId: null,
+        esSecretarioDeZona: false,
         permisos: allPermisos,
       };
 
@@ -129,6 +131,7 @@ export async function POST(req: Request) {
         password_hash: true,
         must_change_password: true,
         activo: true,
+        cargos: { select: { cargo: { select: { cargo: true } } } },
         iglesia: {
           select: { zona_id: true, subzona_id: true },
         },
@@ -200,6 +203,7 @@ export async function POST(req: Request) {
       isSuperAdmin: false,
       zonaId: ministerio.iglesia.zona_id,
       subzonaId: ministerio.iglesia.subzona_id,
+      esSecretarioDeZona: tieneCargoSecretarioDeZona(ministerio.cargos),
       permisos,
     };
 

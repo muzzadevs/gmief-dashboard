@@ -15,10 +15,19 @@ export function credentialExpiry(issuedAt: Date) {
   return `${month}/${issuedAt.getUTCFullYear() + VALIDITY_YEARS}`;
 }
 
+// The printed expiry is a month/year. Validity ends at the start of the next month (UTC).
+export function credentialExpiresAt(issuedAt: Date) {
+  return new Date(Date.UTC(issuedAt.getUTCFullYear() + VALIDITY_YEARS, issuedAt.getUTCMonth() + 1, 1));
+}
+
+export function validCredentialWhere(now = new Date()) {
+  return { expedida: true, eliminada_en: null, caduca_en: { gt: now } };
+}
+
 export function publicCredentialWhere(token: string) {
   if (!/^[A-F0-9]{32}$/i.test(token)) return null;
 
-  return { token_verificacion: token.toUpperCase() };
+  return { token_verificacion: token.toUpperCase(), ...validCredentialWhere() };
 }
 
 export function isMinisterioVerified(activo: boolean, estado: string) {

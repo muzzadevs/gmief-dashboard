@@ -1,5 +1,7 @@
 "use client";
 
+import MigasGestionMinisterios from "../MigasGestionMinisterios";
+
 import React, { useEffect, useRef, useState, ChangeEvent, FormEvent } from "react";
 import LoaderPersonalizado from "../../../components/LoaderPersonalizado";
 import Toast, { useToast } from "../../../components/Toast";
@@ -497,7 +499,8 @@ export default function AgregarMinisterio() {
       />
       <main className="min-h-screen flex flex-col items-center justify-center px-3 py-8">
         <div className="w-full max-w-3xl lg:max-w-5xl glass-card-solid p-5 sm:p-8">
-          <div className="flex flex-col sm:flex-row items-center justify-between gap-4 mb-6">
+          <MigasGestionMinisterios nivel="ministerios" pagina={activeTab === "MINISTERIO" ? "Agregar ministerio" : "Agregar candidato"} navegacionDeshabilitada={loading} />
+          <div className="flex flex-col sm:flex-row items-center justify-between gap-4 mt-4 mb-6">
             <h2 className="text-2xl font-bold text-slate-800 tracking-tight text-center sm:text-left flex-1">
               {activeTab === "MINISTERIO" ? "Agregar Ministerio" : "Agregar Candidato"}
             </h2>
@@ -506,18 +509,6 @@ export default function AgregarMinisterio() {
                 Candidato
               </span>
             )}
-            <button
-              type="button"
-              className="btn-primary bg-slate-800 text-white hover:bg-slate-900 shadow-lg shadow-slate-800/20"
-              onClick={() => router.push("/modulos/gestion-ministerios/ministerios")}
-              aria-label="Volver"
-              disabled={loading}
-            >
-              <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-5 h-5">
-                <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 19.5L8.25 12l7.5-7.5" />
-              </svg>
-              Volver
-            </button>
           </div>
 
           {/* TABS */}

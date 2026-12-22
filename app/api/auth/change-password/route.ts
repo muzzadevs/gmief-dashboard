@@ -10,6 +10,7 @@ import {
 } from "@/lib/auth";
 import type { UserInfo } from "@/types/auth";
 import { registrarAuditoria } from "@/lib/auditoria";
+import { tieneCargoSecretarioDeZona } from "@/lib/cargos";
 
 export async function POST(req: Request) {
   try {
@@ -82,6 +83,7 @@ export async function POST(req: Request) {
         nombre: true,
         apellidos: true,
         username: true,
+        cargos: { select: { cargo: { select: { cargo: true } } } },
         iglesia: { select: { zona_id: true, subzona_id: true } },
       },
     });
@@ -96,6 +98,7 @@ export async function POST(req: Request) {
       isSuperAdmin: false,
       zonaId: ministerio?.iglesia.zona_id ?? null,
       subzonaId: ministerio?.iglesia.subzona_id ?? null,
+      esSecretarioDeZona: tieneCargoSecretarioDeZona(ministerio?.cargos ?? []),
       permisos,
     };
 

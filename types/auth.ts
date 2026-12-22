@@ -31,6 +31,7 @@ export interface UserInfo {
   isSuperAdmin: boolean;
   zonaId: number | null;
   subzonaId: number | null;
+  esSecretarioDeZona: boolean;
   permisos: PermisosResueltos;
 }
 

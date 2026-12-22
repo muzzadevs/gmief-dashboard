@@ -8,6 +8,7 @@ import {
 } from "@/lib/credencialesPermissions";
 import { registrarAuditoria } from "@/lib/auditoria";
 import { attachmentImageType, MAX_ATTACHMENT_BYTES, MAX_ATTACHMENTS, MAX_ATTACHMENTS_TOTAL_BYTES, MAX_CREDENTIAL_REQUEST_BYTES, MAX_MINISTERIOS_PER_SOLICITUD } from "@/lib/credentialAttachments";
+import { etiquetaSolicitanteCredencial, solicitanteCredencialSelect } from "@/lib/solicitanteCredencial";
 
 class SolicitudInputError extends Error {
   constructor(message: string, readonly status = 400) { super(message); }
@@ -84,14 +85,46 @@ async function parseSolicitud(req: Request) {
   return { ministerio_ids: ministerio_ids as number[], notas: notas as string | null | undefined, adjuntos };
 }
 
-// GET: Obtener todas las solicitudes con conteo de items
+// GET: Cola de expedición o historial del usuario autenticado.
 export async function GET(req: Request) {
-  const denied = await requireCredencialesPermission(req, "crear");
-  if (denied) return denied;
-
   try {
+    if (new URL(req.url).searchParams.get("vista") === "propias") {
+      const access = await getCredencialesAccess(req, "solicitar");
+      if ("denied" in access) return access.denied;
+
+      const solicitudes = await prisma.solicitudCredencial.findMany({
+        where: { solicitante_clave: access.solicitante.solicitante_clave },
+        select: {
+          id: true,
+          fecha: true,
+          estado: true,
+          motivo_denegacion: true,
+          items: { select: { expedida: true } },
+        },
+        orderBy: [{ fecha: "desc" }, { id: "desc" }],
+      });
+
+      return NextResponse.json({
+        ok: true,
+        data: solicitudes.map(({ items, ...solicitud }) => ({
+          ...solicitud,
+          total_items: items.length,
+          items_expedidos: items.filter((item) => item.expedida).length,
+        })),
+      }, { headers: { "Cache-Control": "private, no-store" } });
+    }
+
+    const denied = await requireCredencialesPermission(req, "crear");
+    if (denied) return denied;
+
     const solicitudes = await prisma.solicitudCredencial.findMany({
-      include: {
+      where: { estado: { in: ["PENDIENTE", "EN_PROCESO"] }, items: { some: { expedida: false } } },
+      select: {
+        id: true,
+        fecha: true,
+        estado: true,
+        notas: true,
+        ...solicitanteCredencialSelect,
         items: {
           include: {
             ministerio: {
@@ -117,6 +150,7 @@ export async function GET(req: Request) {
       fecha: s.fecha,
       estado: s.estado,
       notas: s.notas,
+      solicitante: etiquetaSolicitanteCredencial(s),
       total_items: s.items.length,
       items_expedidos: s.items.filter((i) => i.expedida).length,
       items: s.items.map((i) => ({
@@ -131,7 +165,7 @@ export async function GET(req: Request) {
       })),
     }));
 
-    return NextResponse.json({ ok: true, data: result });
+    return NextResponse.json({ ok: true, data: result }, { headers: { "Cache-Control": "private, no-store" } });
   } catch (error) {
     console.error("[GET /api/solicitudes-credencial] Error:", error);
     return NextResponse.json(
@@ -165,28 +199,33 @@ export async function POST(req: Request) {
       );
     }
 
-    const solicitud = await prisma.solicitudCredencial.create({
-      data: {
-        notas: notas || null,
-        adjuntos: { create: adjuntos },
-        items: {
-          create: ministerio_ids.map((id: number) => ({
-            ministerio_id: Number(id),
-            numero_credencial: `IEF-${randomBytes(8).toString("hex").toUpperCase()}`,
-            token_verificacion: randomBytes(16).toString("hex").toUpperCase(),
-          })),
+    const solicitud = await prisma.$transaction(async (tx) => {
+      const creada = await tx.solicitudCredencial.create({
+        data: {
+          ...access.solicitante,
+          notas: notas || null,
+          adjuntos: { create: adjuntos },
+          items: {
+            create: ministerio_ids.map((id) => ({
+              ministerio_id: id,
+              numero_credencial: `IEF-${randomBytes(8).toString("hex").toUpperCase()}`,
+              token_verificacion: randomBytes(16).toString("hex").toUpperCase(),
+            })),
+          },
         },
-      },
-      select: { id: true },
-    });
+        select: { id: true },
+      });
 
-    await registrarAuditoria(req, {
-      accion: "CREAR",
-      entidad: "Solicitud de credenciales",
-      entidadId: solicitud.id,
-      resumen: `Creó una solicitud de credenciales con ${ministerio_ids.length} persona(s)`,
-      campos: ["ministerio_ids", "notas", "adjuntos"],
-      detalles: { cantidad_personas: ministerio_ids.length, cantidad_adjuntos: adjuntos.length },
+      await registrarAuditoria(req, {
+        accion: "CREAR",
+        entidad: "Solicitud de credenciales",
+        entidadId: creada.id,
+        resumen: `Creó una solicitud de credenciales con ${ministerio_ids.length} persona(s)`,
+        campos: ["ministerio_ids", "notas", "adjuntos"],
+        detalles: { cantidad_personas: ministerio_ids.length, cantidad_adjuntos: adjuntos.length },
+      }, tx);
+
+      return creada;
     });
 
     return NextResponse.json({ ok: true, data: solicitud }, { status: 201 });

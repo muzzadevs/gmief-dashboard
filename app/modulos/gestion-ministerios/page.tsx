@@ -1,22 +1,22 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useZonasStore } from "@/store/zonasStore";
-import LoaderPersonalizado from "../../components/LoaderPersonalizado";
 import { SkeletonCardList } from "../../components/Skeleton";
 import EmptyState from "../../components/EmptyState";
 import ModalAgregarZona from "../../components/ModalAgregarZona";
 import ModalEditarZonas from "../../components/ModalEditarZonas";
 import { searchIncludes } from "@/lib/search";
 import { useGestionMinisteriosPermissions } from "@/app/hooks/useGestionMinisteriosPermissions";
+import MigasGestionMinisterios from "./MigasGestionMinisterios";
 
 type Zona = { id: number; nombre: string; codigo: string; activo: boolean };
 type ZonaStats = Record<number, { ministerios: number; candidatos: number }>;
 
 export default function GestionMinisteriosHome() {
   const router = useRouter();
-  const { canEdit, canEditInZone, canDelete } = useGestionMinisteriosPermissions();
+  const { canEdit, canEditInZone, canDelete, zoneId, esSecretarioDeZona } = useGestionMinisteriosPermissions();
   const setZonaSelected = useZonasStore((s) => s.setZonaSelected);
   const [zonas, setZonas] = useState<Zona[]>([]);
   const [loading, setLoading] = useState(true);
@@ -55,30 +55,21 @@ export default function GestionMinisteriosHome() {
     busqueda.trim().length > 0
       ? zonas.filter((z) => searchIncludes(z.nombre, busqueda))
       : zonas;
+  const zonaPropia = esSecretarioDeZona ? zonasFiltradas.find((zona) => zona.id === zoneId) : undefined;
+  const zonasOrdenadas = zonasFiltradas.filter((zona) => zona.id !== zonaPropia?.id).sort((a, b) => {
+    if (a.activo !== b.activo) return a.activo ? -1 : 1;
+    return a.nombre.localeCompare(b.nombre, "es", { sensitivity: "base" });
+  });
+  if (zonaPropia) zonasOrdenadas.unshift(zonaPropia);
 
   return (
     <main className="min-h-screen min-h-dvh flex flex-col">
       {/* Menú superior */}
       <div className="w-full flex justify-center z-header px-2 sm:px-0">
         <div className="mt-3 sm:mt-4 w-full sm:w-[95%] max-w-4xl glass-card-solid px-4 sm:px-6 py-3 sm:py-4">
-          {/* Primera fila: Botón volver + Título */}
-          <div className="flex flex-col sm:flex-row items-center gap-3 mb-3">
-            <button
-              type="button"
-              className="btn-primary bg-slate-800 text-white hover:bg-slate-900 shadow-lg shadow-slate-800/20 sm:w-auto"
-              onClick={() => router.push("/dashboard")}
-              aria-label="Volver al menú principal"
-            >
-              <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-5 h-5">
-                <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 19.5L8.25 12l7.5-7.5" />
-              </svg>
-              Menú principal
-            </button>
-            <div className="flex flex-1 items-center justify-between gap-3">
-              <h2 className="text-lg font-bold text-slate-800 tracking-tight">
-                Gestión de Ministerios
-              </h2>
-            </div>
+          <div className="mb-3">
+            <h1 className="sr-only">Gestión de Ministerios</h1>
+            <MigasGestionMinisterios nivel="zonas" />
           </div>
 
           {/* Segunda fila: Buscador + Botones */}
@@ -137,23 +128,15 @@ export default function GestionMinisteriosHome() {
             />
           ) : (
             <div className="flex flex-col gap-3">
-              {zonasFiltradas
-                .slice()
-                .sort((a, b) => {
-                  // Inactivos al final
-                  if (a.activo !== b.activo) return a.activo ? -1 : 1;
-                  return a.nombre.localeCompare(b.nombre, "es", { sensitivity: "base" });
-                })
-                .map((zona) => {
+              {zonasOrdenadas.map((zona, indice) => {
                   const zonaStats = stats[zona.id];
                   const countMin = zonaStats?.ministerios ?? 0;
                   const countCand = zonaStats?.candidatos ?? 0;
 
                   const isInactive = !zona.activo;
 
-                  return (
+                  const tarjeta = (
                     <div
-                      key={zona.id}
                       className={`glass-card-solid px-5 py-4 flex flex-col ${
                         isInactive ? "opacity-50 grayscale" : ""
                       }`}
@@ -216,6 +199,14 @@ export default function GestionMinisteriosHome() {
                         </div>
                       </div>
                     </div>
+                  );
+                  return (
+                    <Fragment key={zona.id}>
+                      {zonaPropia && indice === 1 && (
+                        <h3 className="mt-3 px-1 text-sm font-semibold text-white/80">Otras zonas</h3>
+                      )}
+                      {tarjeta}
+                    </Fragment>
                   );
                 })}
             </div>

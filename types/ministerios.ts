@@ -18,6 +18,7 @@ export type Ministerio = {
   has_imagen: boolean;
   cargos: string | null; // ids separados por coma
   activo: boolean;
+  acreditado: boolean;
   // Campos de candidato (solo si tipo = CANDIDATO)
   fecha_inicio: string | null;
   fecha_candidato_local: string | null;

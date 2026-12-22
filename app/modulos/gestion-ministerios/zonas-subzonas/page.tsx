@@ -8,11 +8,11 @@ import ModalEditarSubzonas from "../../../components/ModalEditarSubzonas";
 import { useRouter } from "next/navigation";
 import { useZonasStore } from "@/store/zonasStore";
 import { useGestionMinisteriosPermissions } from "@/app/hooks/useGestionMinisteriosPermissions";
+import MigasGestionMinisterios from "../MigasGestionMinisterios";
 
 export default function ZonasSubZonas() {
   const router = useRouter();
   const { canEdit, canEditInZone, canDelete, zoneId } = useGestionMinisteriosPermissions();
-  const setZonaSelected = useZonasStore((s) => s.setZonaSelected);
   const zonaSelected = useZonasStore((s) => s.zonaSelected);
   const canEditScopedData = canEditInZone
     ? zonaSelected?.id === zoneId
@@ -25,32 +25,17 @@ export default function ZonasSubZonas() {
       {/* Menú superior */}
       <div className="w-full flex justify-center z-header mb-4 sm:sticky sm:top-0 px-2 sm:px-0">
         <div className="mt-3 sm:mt-4 w-full sm:w-[95%] glass-card-solid px-4 sm:px-6 py-4">
-          {/* Primera fila: Botón volver + Input búsqueda */}
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 sm:gap-4 mb-3">
-            <button
-              type="button"
-              className="btn-primary bg-slate-800 text-white hover:bg-slate-900 shadow-lg shadow-slate-800/20 sm:w-auto"
-              onClick={() => {
-                setZonaSelected(null);
-                router.push("/modulos/gestion-ministerios");
-              }}
-              aria-label="Volver"
-            >
-              <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-5 h-5">
-                <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 19.5L8.25 12l7.5-7.5" />
-              </svg>
-              Volver
-            </button>
-            <div className="flex-1">
-              <input
-                type="text"
-                value={busqueda}
-                onChange={(e) => setBusqueda(e.target.value)}
-                placeholder="Buscar iglesias..."
-                className="input-glass w-full"
-                autoComplete="off"
-              />
-            </div>
+          <div className="flex flex-col gap-3 mb-3">
+            <h1 className="sr-only">{zonaSelected ? `Iglesias de ${zonaSelected.nombre}` : "Iglesias"}</h1>
+            <MigasGestionMinisterios nivel="iglesias" />
+            <input
+              type="text"
+              value={busqueda}
+              onChange={(e) => setBusqueda(e.target.value)}
+              placeholder="Buscar iglesias..."
+              className="input-glass w-full"
+              autoComplete="off"
+            />
           </div>
 
           {/* Segunda fila: Selects de zonas y subzonas */}

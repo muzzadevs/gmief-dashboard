@@ -3,7 +3,9 @@
 import { useEffect, useState, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import LoaderPersonalizado from "../../../components/LoaderPersonalizado";
+import EmptyState from "../../../components/EmptyState";
 import { useCredencialesPermissions } from "@/app/hooks/useCredencialesPermissions";
+import SolicitudEstado from "../SolicitudEstado";
 
 type SolicitudItem = {
   id: number;
@@ -20,6 +22,7 @@ type Solicitud = {
   id: number;
   fecha: string;
   estado: string;
+  solicitante: string;
   notas: string | null;
   total_items: number;
   items_expedidos: number;
@@ -31,66 +34,33 @@ export default function GenerarCredenciales() {
   const { ready, canCreate } = useCredencialesPermissions();
   const [solicitudes, setSolicitudes] = useState<Solicitud[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(false);
 
   useEffect(() => {
     if (ready && !canCreate) router.replace("/modulos/gestor-credenciales");
   }, [ready, canCreate, router]);
 
-  const fetchSolicitudes = useCallback(async () => {
-    try {
-      setLoading(true);
-      const res = await fetch("/api/solicitudes-credencial");
-      const json = await res.json();
-      if (json.ok && json.data) {
-        setSolicitudes(json.data);
-      }
-    } catch (err) {
-      console.error("Error fetching solicitudes:", err);
-    } finally {
-      setLoading(false);
-    }
+  const fetchSolicitudes = useCallback((signal?: AbortSignal) => {
+    return fetch("/api/solicitudes-credencial", { cache: "no-store", signal })
+      .then(async (res) => {
+        const json = await res.json();
+        if (!res.ok || !json.ok) throw new Error("No se pudieron cargar las solicitudes");
+        if (!signal?.aborted) setSolicitudes(json.data);
+      })
+      .catch(() => { if (!signal?.aborted) setError(true); })
+      .finally(() => { if (!signal?.aborted) setLoading(false); });
   }, []);
 
   useEffect(() => {
-    if (ready && canCreate) fetchSolicitudes();
+    if (!ready || !canCreate) return;
+    const controller = new AbortController();
+    void fetchSolicitudes(controller.signal);
+    return () => controller.abort();
   }, [ready, canCreate, fetchSolicitudes]);
 
-  const getEstadoBadge = (estado: string) => {
-    switch (estado) {
-      case "PENDIENTE":
-        return {
-          bg: "bg-amber-100",
-          text: "text-amber-800",
-          label: "Pendiente",
-          icon: "🟡",
-        };
-      case "EN_PROCESO":
-        return {
-          bg: "bg-blue-100",
-          text: "text-blue-800",
-          label: "En proceso",
-          icon: "🔵",
-        };
-      case "COMPLETADA":
-        return {
-          bg: "bg-emerald-100",
-          text: "text-emerald-800",
-          label: "Completada",
-          icon: "✅",
-        };
-      default:
-        return {
-          bg: "bg-slate-100",
-          text: "text-slate-800",
-          label: estado,
-          icon: "⚪",
-        };
-    }
-  };
-
-  // Sort: active first (PENDIENTE, EN_PROCESO), then COMPLETADA at bottom
+  // Mostrar primero las solicitudes que aún no se han empezado a expedir.
   const sortedSolicitudes = [...solicitudes].sort((a, b) => {
-    const order: Record<string, number> = { PENDIENTE: 0, EN_PROCESO: 1, COMPLETADA: 2 };
+    const order: Record<string, number> = { PENDIENTE: 0, EN_PROCESO: 1 };
     const oa = order[a.estado] ?? 99;
     const ob = order[b.estado] ?? 99;
     if (oa !== ob) return oa - ob;
@@ -129,15 +99,20 @@ export default function GenerarCredenciales() {
         <div className="w-full max-w-4xl">
           {loading ? (
             <LoaderPersonalizado>Cargando solicitudes...</LoaderPersonalizado>
+          ) : error ? (
+            <EmptyState
+              title="No se pudieron cargar las solicitudes"
+              action={{ label: "Reintentar", onClick: () => {
+                setLoading(true);
+                setError(false);
+                void fetchSolicitudes();
+              } }}
+            />
           ) : sortedSolicitudes.length === 0 ? (
-            <div className="text-center text-white/60 py-12 text-sm">
-              No hay solicitudes. Crea una desde la sección &quot;Solicitar&quot;.
-            </div>
+            <EmptyState title="No hay solicitudes pendientes de expedición" />
           ) : (
             <div className="flex flex-col gap-3">
               {sortedSolicitudes.map((sol) => {
-                const badge = getEstadoBadge(sol.estado);
-                const isCompleted = sol.estado === "COMPLETADA";
                 const fechaStr = new Date(sol.fecha).toLocaleDateString("es-ES", {
                   day: "2-digit",
                   month: "2-digit",
@@ -153,33 +128,24 @@ export default function GenerarCredenciales() {
                     onClick={() =>
                       router.push(`/modulos/gestor-credenciales/generar/${sol.id}`)
                     }
-                    className={`glass-card-solid px-5 py-4 flex flex-col gap-2 transition-all duration-150 cursor-pointer text-left w-full hover:shadow-lg ${
-                      isCompleted ? "opacity-60" : ""
-                    }`}
+                    className="glass-card-solid px-5 py-4 flex flex-col gap-2 transition-all duration-150 cursor-pointer text-left w-full hover:shadow-lg"
                   >
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                       <div className="flex items-center gap-3">
                         <span className="font-bold text-base text-slate-800">
                           Solicitud #{sol.id}
                         </span>
-                        <span
-                          className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold ${badge.bg} ${badge.text}`}
-                        >
-                          {badge.icon} {badge.label}
-                        </span>
+                        <SolicitudEstado estado={sol.estado} />
                       </div>
                       <span className="text-xs text-slate-400">{fechaStr}</span>
                     </div>
+                    <span className="text-sm text-slate-600">Solicitada por: <strong>{sol.solicitante}</strong></span>
 
                     {/* Progress */}
                     <div className="flex items-center gap-3">
                       <div className="flex-1 bg-slate-200 rounded-full h-2 overflow-hidden">
                         <div
-                          className={`h-2 rounded-full transition-all duration-500 ${
-                            isCompleted
-                              ? "bg-emerald-500"
-                              : "bg-blue-500"
-                          }`}
+                          className="h-2 rounded-full transition-all duration-500 bg-blue-500"
                           style={{
                             width: `${
                               sol.total_items > 0
